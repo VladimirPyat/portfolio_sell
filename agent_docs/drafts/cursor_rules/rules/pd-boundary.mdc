@@ -1,0 +1,24 @@
+---
+description: Cross-cutting personal-data, secrets, and confidential-analog rules for all agents on this project
+alwaysApply: true
+---
+
+# PD / SECRETS / ANALOG BOUNDARY
+
+**Role:** All agents.
+
+**Context:** Masterplan D-003, D-004, D-007, D-013, D-014, D-017. Contracts `guard.md`, `http_api.md`. Complements `invariants.mdc` (does not replace it).
+
+**Instruction:**
+1. **Leads:** personal data (name, phone, email, Telegram) enter the system **only** via the Bitrix24 CRM form (or owner email). The chat bot must not ask for or accept contacts as a lead channel; it may show a button / mailto / t.me link.
+2. **Chat / ТЗ text:** treat as potentially containing PD. Widget warns the user and redacts before send; `guard` redacts again. Shared test vectors: `tests/fixtures/pd_vectors.json`. Never log or persist raw user text; metadata only (sizes, timings, codes, token counts).
+3. **IP:** store only a daily-salted hash in memory for rate limits (20 chat / 1 estimate per day). Do not write raw IPs to disk.
+4. **Secrets:** Bitrix incoming webhook URLs, provider keys, Serper key, Telegram bot token, Bitrix event secret — env only (`.env.example` names). Never in `ai_landing/`, tracked YAML, prompts, traces, or КП HTML.
+5. **Analog base:** `docs/output.csv` and derived rows with free-text descriptions are confidential. Not in git (gitignore), not in the landing, not in prompts or КП — only aggregate bands (`price_band`, `days_band`, `n_similar`, `confidence`). Lookup is category + tags only (no embeddings).
+6. **Notifications:** messenger messages carry lead **ID** only, never name/phone.
+7. **Metrica:** mask chat and CRM-form fields so webvisor does not record PD.
+8. Ambiguity → `agent_docs/reports/BLOCKED.md`; do not «temporarily» log raw text to debug.
+
+**Constraints:**
+1. Do not weaken redaction tests to go green.
+2. Do not add document-upload of ТЗ in MVP without a new masterplan decision (files bypass JS redaction).

@@ -1,0 +1,25 @@
+---
+description: Conventions for the static marketing landing (ai_landing/) and content/ SSOT — business-problem tone, no secrets in JS
+globs: ai_landing/**/*,content/**/*
+alwaysApply: false
+---
+
+# LANDING SITE
+
+**Role:** @Coder / skill `package-landing-case` — static marketing pages and `content/` markdown.
+
+**Context:** `paths-access.mdc`, `tooling.mdc`, `pd-boundary.mdc`, contract `agent_docs/contracts/content.md`. Masterplan D-008, D-014, D-018. Portfolio reference (RO): `/work/portfolio` skill `package-project` and rule `portfolio-site.mdc` — adapt tone, do not copy technical-metric bias.
+
+**Instruction:**
+1. Site language: **Russian** in MVP. Stack: plain HTML + one CSS + vanilla JS; no build, no CDN frameworks, no external fonts without user ✅.
+2. **Tone:** business problem → what we built → effect for the client. Technical metrics (accuracy, latency, stack) are secondary, short, and only if sourced.
+3. **Facts:** every number or client name must come from `content/` or the owner's answer. No source → omit. Never invent reviews/awards.
+4. **SSOT:** edit `content/cases/` and `content/faq/` first; then update or regenerate pages under `ai_landing/`. Do not scrape the public site to refresh the KB (D-018).
+5. **Widget JS:** show PD warning; redact before send (same rules as `guard`); never embed Bitrix incoming-webhook URLs or API keys; «Оставить заявку» opens the native Bitrix24 CRM form / link only.
+6. **Metrica:** mask chat and lead-form inputs (webvisor). No Google Analytics in MVP.
+7. Contacts: email + Telegram as on the portfolio; bot never collects them.
+8. Before handoff: run `uv run --locked python -m dev.site_check` when that module exists; until then, manually confirm no secrets in `ai_landing/js/`.
+
+**Constraints:**
+1. Write only `content/**` and `ai_landing/**` (plus listed skill work files). Do not put `docs/output.csv` or analog text into the site.
+2. Do not add htmx/Alpine/Tailwind/React without user ✅.

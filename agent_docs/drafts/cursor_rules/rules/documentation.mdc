@@ -1,0 +1,64 @@
+---
+description: >-
+  Human-facing docs policy (README + manuals/). Request when bootstrapping
+  manuals, assigning doc updates, or editing architecture/configuration/quickstart/deploy/scenarios/UI.
+alwaysApply: false
+---
+
+# DOCUMENTATION (manuals + README)
+
+**Role:** Policy for human-facing docs. Apply on request / when a role edits docs.
+
+**Context:** Paths → `paths-access.mdc`. Language → `invariants.mdc` (README + `manuals/` = Russian). Sync leftover drift → `/docs-create-diff`. Planner Phase B → `planner-instructions.mdc` item 9.
+
+## Catalog
+
+### Required (base — every project)
+
+| Path | Create | Fill / update |
+|------|--------|----------------|
+| `README.md` (repo root) | @Architect once | @Architect / @Planner (blurb + links/TOC) |
+| `manuals/index.md` | @Architect once | keep in sync with TOC |
+| `manuals/architecture.md` | @Architect once (stub + project tree, item 8) | @Coder / @BugFixer |
+| `manuals/configuration_guide.md` | @Architect once (stub OK) | @Coder / @BugFixer |
+| `manuals/quickstart.md` | @Architect once (stub OK) | @Coder / @BugFixer |
+| `.gitignore` / `.cursorindexingignore` | @Architect once if missing | creator of ignored / large folders (`paths-access.mdc` item 6) |
+
+### Optional (by complexity — @Architect proposes at bootstrap or when a stage introduces the need; user ✅)
+
+| Path | When to create | Fill / update |
+|------|----------------|---------------|
+| `manuals/deploy.md` | Non-trivial production: Docker/Caddy, static host (GitVerse Pages), domains, CORS, TLS | @Coder / @BugFixer |
+| `manuals/user_scenarios.md` | Multi-step human flows that are easy to get wrong (e.g. chat → estimate → КП → Bitrix lead → notify) | @Planner outlines; @Tester / @Coder fill |
+| `manuals/ui_guide.md` | Non-obvious UI (chat widget modes, redaction notices, limits UX, CRM form embed) | @Coder |
+| `manuals/manual_testing.md` | HITL / browser / CRM checks required to accept a stage | @Planner creates + links; @Tester fills steps |
+| `manuals/<topic>.md` | Any other single topic @Architect or @Planner names (e.g. integrations dump if Bitrix+notify+Metrica outgrow config/deploy) | as assigned |
+
+**This project (marketing site + offer agent):** user ✅ — create `deploy.md` + `manual_testing.md`. Skip `user_scenarios.md` and `ui_guide.md` (flows are simple). Marketing deck/presentation — later; pull rule from another project if needed.
+
+### Where Bitrix / Metrica / messenger fit (do not invent a fourth SSOT)
+
+| Topic | Put in |
+|-------|--------|
+| Env names, CRM form ID/link, Metrica counter, notify chat id, feature flags | `configuration_guide.md` |
+| EU Docker/Caddy, Pages publish, domain, CORS origin, TLS, how secrets reach the server | `deploy.md` (or `quickstart.md` until `deploy.md` exists) |
+| Operator path: open site → chat/ТЗ → leave lead → see CRM + ID-only ping | `user_scenarios.md` |
+| Click-by-click widget / form behaviour for implementers | `ui_guide.md` if created |
+| Acceptance checklists (test lead, mask check, limit exhaustion) | `manual_testing.md` |
+
+If integration prose exceeds ~one section in config + deploy, @Architect may propose `manuals/integrations.md` (optional row above).
+
+**Instruction:**
+1. Bootstrap (`/arch-bootstrap` step `docs`, after masterplan ✅): create root `README.md` (short blurb + links), required `manuals/` stubs + `index.md`, baseline `.gitignore` / `.cursorindexingignore` per `paths-access.mdc`. **Propose** optional manuals that fit this project's complexity; create those stubs only after user ✅. Stubs = title + purpose + section skeleton — no invented runtime detail. Never touch `.cursorignore`.
+2. Phase B (@Planner): if the stage changes boundaries, config/run modes, or deploy entrypoints → explicit steps in `coder_X.md` / `fix_XXX.md` for the matching manual + `index.md` / README links if needed. If HITL / CRM / browser checks are needed → ensure `manual_testing.md` exists and is linked; assign fill steps in `tester_X.md`. Complex happy-paths → steps for `user_scenarios.md` when that file exists or was approved.
+3. @Coder / @BugFixer: update manuals on substantial change — new module/pipeline stage → `architecture.md`; new key/profile/run mode / Bitrix IDs → `configuration_guide.md`; local launch → `quickstart.md`; production topology → `deploy.md`; widget/CRM UX → `ui_guide.md` if present. Prefer Planner-assigned steps; if the diff clearly hits a trigger and instructions omitted docs → update anyway and note in handoff.
+4. @Tester: write concrete HITL steps only in `manual_testing.md` when that file exists and instructions require it. Do not invent optional manuals.
+5. Depth: architecture = components, boundaries, flows (not class lists). configuration_guide = why/when to change settings (schemas stay in contracts). quickstart = bring the system up locally. deploy = production. user_scenarios = ordered actor steps. ui_guide = screens/controls. manual_testing = human checks and expected results only.
+6. One topic per file; never link `manuals/` → `docs/`; README is hub only.
+7. `manuals/architecture.md` (Russian, for people) = **implemented** system; `agent_docs/plans/system_design.md` (English, for agents) = evolving **design**. Do not copy one into the other; the manual does not link into `agent_docs/`.
+8. Section «Структура проекта» in `architecture.md` is the one-page tree (folders + one Russian comment each), created at bootstrap from `paths-access.mdc` `Project folders` and kept in sync via @Coder steps when folders change. `paths-access.mdc` remains authority for write permissions.
+
+**Constraints:**
+1. Do not duplicate this catalog into other rules — reference this file.
+2. Do not replace `/docs-create-diff`; that command is the post-hoc safety net.
+3. Optional manuals stay uncreated until proposed and ✅ — except Planner may create `manual_testing.md` when a stage truly needs HITL (then link from README + index).
