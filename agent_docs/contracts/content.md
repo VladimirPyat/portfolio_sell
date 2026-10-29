@@ -1,26 +1,30 @@
 # Contract: content (cases + FAQ)
 
-Status: DRAFT (Architect v1.1) — SSOT + sync (D-008, D-018); landing in S0.
+Status: REFINED in stage 0 (Planner 2026-10-30 final) · was DRAFT (Architect v1.1)
+
+Changelog:
+- Locked S0 cases: `order-scout` (outbound self-tool) + `site-assistant` (onsite retention).
+- Business-first copy; supporting numbers OK; no marketplace brand names; no hackathon-reviews case.
+- Case B demo: direct portfolio URL in S0; nicer domain optional later.
 
 ## Purpose
 Single source of facts for the landing pages and the assistant KB.
 
 ## Shape
-- `content/cases/<slug>.md`: front matter `{slug, title, status, tags[], demo_url?, portfolio_url?}` + sections «Задача бизнеса», «Решение», «Эффект», «Цифры» (only confirmed numbers), «Как это работает» (short).
-- `content/faq/*.md`: entries `{id, question_variants[], answer, links[]}`.
+- `content/cases/<slug>.md` front matter:
+  - `slug`, `title`, `status`, `tags[]`
+  - optional `demo_url`, `portfolio_url`, `funnel_role` (`outbound_leads` | `onsite_retention`)
+- Body (RU): «Задача бизнеса», «Решение», «Эффект», optional «Цифры» (supporting only), «Как это работает».
+- S0 files:
+  - `content/cases/order-scout.md` — self-built order/lead scout; sources only generic; facts from fl_parse capability (search→cards→CSV, dedup, batch limit, schedulable) + owner narrative. **No invented metrics** (repo has none). **No site brands.**
+  - `content/cases/site-assistant.md` — catalog/site assistant reframed for retention; supporting numbers from portfolio catalog-agent; `demo_url: http://193.228.139.99/` (direct link).
+- `content/faq/*`, `content/site/*` — shells / widget blurb / policy placeholders.
 
 ## Rules
-Every number and client name traceable to the portfolio case or the owner's answer. No PD, no analog-base data.
+Traceable numbers only. No PD, no analog base. No fake logos. Tech metrics never as the hero line.
 
 ## Consumers
-- Landing skill / build (writes or updates `ai_landing/` from these files).
-- `kb` (loads at process start; reload on signal later).
+Landing (S0); `kb` from S1.
 
-## Sync (D-018)
-MVP: edit here → regenerate landing → restart/reload KB. Do not scrape the public site. After `ai_landing` becomes its own repo: CI publish from `content/` (preferred) or webhook to reload KB.
-
-## Not a content store
-`agent_docs/drafts/landing-work/` is scratch for skill `package-landing-case` (`facts.md` / `brief.md` only). After a successful package, move that folder to `.trash/`. The bot KB does **not** copy cases elsewhere — it loads `content/` directly.
-
-## Open points
-Exact front matter keys (S0); FAQ list (owner, S0–S1); optional `dev/landing_build` vs skill-only generation.
+## Open points (non-blocking)
+Owner legal/consent/PD requisites; optional Case A ops numbers; optional nicer demo domain for B.

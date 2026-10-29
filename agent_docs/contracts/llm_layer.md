@@ -1,6 +1,11 @@
 # Contract: llm layer
 
-Status: DRAFT (Architect v1) · pattern → `llm-wrapper-design`
+Status: REFINED in stage 0 (Planner 2026-10-30) · pattern → `llm-wrapper-design`
+
+Changelog:
+- Qwen **flash** + **plus** registered; model choice **only via task YAML** / `providers.yaml` (never hardcoded in app logic).
+- Intent: smoke + assistant → flash; ТЗ/КП analysis → plus (S2+). Exact API id strings verified at implement time (`qwen-flash` / `qwen-plus` placeholders until then).
+- Live smoke ≥1 Qwen (accepted).
 
 ## Purpose
 One entry point for every model call and web search; provider switch by config only.
@@ -10,15 +15,19 @@ One entry point for every model call and web search; provider switch by config o
 - Messages (already redacted by guard), optional tool set (web search).
 
 ## Output
-- Text, or an object validated against the task's output schema.
-- Usage metadata: provider, model, prompt version, tokens, latency (for logs; no message content).
-- Search: list of `{title, url, snippet}` from Serper or provider-native search.
+- Text or schema-validated object; usage metadata (no message content in logs).
+- Search hits `{title, url, snippet}` when enabled (S0 stub OK).
 
 ## Errors
-Missing key of the selected provider → fail at start. Transient errors → retries, then a typed error the api maps to `provider_unavailable`. Schema violation → one repair attempt, then error.
+Missing key of selected provider → fail at start. Transient → retries then typed error. Schema violation → one repair then error.
+
+## S0 defaults
+- Provider: `qwen` (`QWEN_API_KEY`).
+- Models in config: placeholders `qwen-flash`, `qwen-plus` (coder verifies against provider docs or allowlisted project config).
+- Task intent: `smoke_chat` → flash; future `assistant` → flash; future estimate-pipeline tasks → plus.
 
 ## Success check
-Live smoke per configured provider; offline tests with mocked transport.
+Live smoke for smoke-task model; offline mocked transport tests.
 
 ## Open points
-Which providers support native search through the OpenAI-compatible API (S0 spike); per-task search call cap (S3).
+Verify exact model id strings; native-search spike optional; search caps S2/S3.
