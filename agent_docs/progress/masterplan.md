@@ -8,3 +8,5 @@
 - 2026-10-30 MASTERPLAN_APPROVED v1.2 (amended) — user ticket: S4 post-MVP order/source parser as same-service module (~15 min schedule, D-019); estimator clarification + output modes designed in S2 for S4 reuse (D-020: `ask_now`/`defer_in_kp`, `html_blank`/`plain_text`); system_design + estimate_pipeline DRAFT updated; no S4 full plan; no parser libs; no Cursor-rule change.
 - 2026-10-30 MASTERPLAN_APPROVED v1.2.1 (amended) — user answers folded: mode defaults via config (site = ask_now + html_blank); HTTP exposes clarification_policy + output_format as flags/fields (D-020 refined); max_clarification_rounds from config (site demo 1), after cap → open_questions in КП + Bitrix CTA, primary estimate/bands still produced (D-021); D-007 reinforced (never disclose order/analog base in UX); http_api + estimate_pipeline + system_design updated.
 - 2026-10-30 STAGE_0_PHASE_A_REFRAME — two commercial cases outbound+onsite; widget carries demo pitch; no jinja; Qwen flash/plus via YAML.
+- 2026-10-30 STAGE_0_PHASE_A_COMPLETE — awaiting ✅ Phase B instructions.
+- 2026-10-30 STAGE_0_INSTRUCTIONS_READY — user may run @Coder on coder_0.md.

@@ -61,7 +61,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Shapes: case front matter `{slug, title, status, tags[], demo_url?, portfolio_url?, funnel_role?}` + body; FAQ entries; optional `content/site/` for widget/offer blurbs.
 - Inputs: portfolio (RO), fl_parse when allowlisted, owner answers.
 - Success: every number traceable; no named scrape targets; no fake logos.
-- Open: framing strength; slugs; legal copy HITL.
+- S0 locked: slugs `order-scout` + `site-assistant`; business-first + supporting numbers; Case B direct demo URL; Case A no invented metrics / no marketplace brands in copy.
+- Open (non-blocking): legal copy HITL; optional nicer demo domain.
 
 ### landing (`ai_landing/`)
 - Purpose: static pages (services, two cases, FAQ/contacts, policy/consent placeholders), chat widget shell, Metrica; **Bitrix deferred**.
