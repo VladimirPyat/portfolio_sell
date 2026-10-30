@@ -4,39 +4,52 @@
 
 ## Назначение
 
-Маркетинговый лендинг + ассистент (FAQ/кейсы) + оценщик ТЗ с предварительным КП. Заявки — только через CRM-форму Битрикс24; чат не собирает контакты.
+Маркетинговый лендинг + (позже) ассистент и оценщик ТЗ. В S0: каркас бэкенда (`core`, `llm`, `guard`, `GET /health`) и статический сайт с двумя кейсами. Заявки через CRM Битрикс24 — на следующих этапах; чат не собирает контакты.
 
 ## Структура проекта
 
-План по карте папок (актуализировать при изменении `Project folders`):
-
 ```
-src/                 # рантайм бэкенда (ядро, llm, guard, kb, assistant, analogs, estimator, pricing, proposal, api, notify)
-config/              # YAML: провайдеры LLM, прайсинг, словарь тегов аналогов
-content/             # SSOT: кейсы и FAQ (лендинг и база знаний бота)
-ai_landing/          # статический сайт + виджет (gitignore → свой репозиторий позже)
-dev/                 # сборка индекса аналогов, eval, проверка лендинга
-tests/               # unit / integration / live / web / fixtures
-data/                # индекс аналогов, eval (часть в gitignore)
-docs/                # спеки; CSV аналогов — конфиденциально, не в git
+src/
+  core/              # settings, YAML load, metadata-only logging
+  llm/               # OpenAI-совместимый клиент, реестр, prompts/
+  guard/             # редакция ПД
+  api/               # FastAPI: пока только GET /health
+config/llm/          # providers.yaml + task YAML (smoke_chat → qwen-flash)
+content/
+  cases/             # SSOT кейсов (order-scout, site-assistant)
+  faq/               # FAQ
+  site/              # контакты, виджет-блёбр, черновики policy/consent
+ai_landing/
+  css/
+    base.css         # токены / reset
+    layout.css       # оболочка страницы
+    components.css   # кнопки, карточки, виджет
+    pages/           # home, case, faq
+  js/                # widget + pd_redact
+  cases/             # HTML-витрина кейсов
+dev/
+  site_check/        # проверка лендинга на секреты / CDN / inline style
+tests/
+  unit/ live/ fixtures/
+scripts/dev/         # env, test, lint, typecheck, check, run
+data/                # индекс аналогов, eval, traces (часть в gitignore)
+docs/                # спеки; CSV аналогов — конфиденциально
 manuals/             # эта документация
 agent_docs/          # планы и инструкции агентов
-scripts/dev/         # обёртки lint/test/run
 ```
 
-## Модули и границы
+## Модули и границы (S0)
 
-*(заполняется по мере реализации S0–S3)*
-
-- **guard** — повторная очистка ПД, лимиты по IP-хешу.
-- **kb / assistant** — ответы строго из `content/`, иначе контакты владельца.
-- **estimator / analogs / pricing / proposal** — оценка ТЗ; деньги считает код; похожие заказы по категории и тегам, без векторного поиска.
-- **api / notify** — HTTP; уведомление о заявке только с ID лида.
+- **core** — настройки из env; загрузка YAML; логи без тел сообщений пользователя.
+- **llm** — фабрика по имени задачи; провайдер и модель только из `config/llm/`; нет ключа → ошибка при создании клиента.
+- **guard** — плейсхолдеры `[TYPE_REDACTED]` (PHONE, EMAIL, TELEGRAM, NUMERIC_ID); те же правила в `ai_landing/js/pd_redact.js`.
+- **api** — liveness `GET /health`. Маршруты chat/estimate/Bitrix — позже.
+- **content → ai_landing** — факты в markdown; HTML — витрина. При расхождении побеждает `content/`.
 
 ## Потоки данных
 
-*(схема и детали — после реализации; персональные данные заявок только в Битрикс24)*
+S0: браузер открывает статику; API отвечает только health. Виджет хранит **уже отредактированную** историю в `sessionStorage`; живой чат — S1.
 
 ## Открытые вопросы реализации
 
-См. актуальный этап в `agent_docs/plans/` (для агентов) и чеклисты в `manual_testing.md`, когда появится.
+HITL: финальные policy/consent/FAQ; подтверждение счётчика Метрики; опционально домен для демо Case B; опционально операционные цифры для Case A.

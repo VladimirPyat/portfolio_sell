@@ -1,6 +1,8 @@
 # Stage 0 — Backend foundation + landing MVP
 
-Status: PHASE B INSTRUCTIONS READY · Updated: 2026-10-30  
+Status: STAGE_COMPLETE · Updated: 2026-10-30  
+Owner note: copy/HITL polish continues by hand; next work = Stage 1.  
+
 Frame: masterplan APPROVED (amended v1.2) · landing folded into S0.  
 Instructions: `agent_docs/instructions/coder_0.md`, `tester_0.md`.
 

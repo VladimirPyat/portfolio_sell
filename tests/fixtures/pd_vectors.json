@@ -1,0 +1,47 @@
+[
+  {
+    "id": "email_simple",
+    "input": "Напишите на sales@example.com пожалуйста",
+    "expected": "Напишите на [EMAIL_REDACTED] пожалуйста"
+  },
+  {
+    "id": "phone_ru_plus",
+    "input": "Мой номер +7 (916) 123-45-67",
+    "expected": "Мой номер [PHONE_REDACTED]"
+  },
+  {
+    "id": "phone_ru_8",
+    "input": "Звоните 89161234567",
+    "expected": "Звоните [PHONE_REDACTED]"
+  },
+  {
+    "id": "telegram_at",
+    "input": "Пишите в Telegram @v_pyatnitsky",
+    "expected": "Пишите в Telegram [TELEGRAM_REDACTED]"
+  },
+  {
+    "id": "telegram_url",
+    "input": "Ссылка https://t.me/v_pyatnitsky",
+    "expected": "Ссылка [TELEGRAM_REDACTED]"
+  },
+  {
+    "id": "numeric_id_long",
+    "input": "lead id 12345678901 в CRM",
+    "expected": "lead id [NUMERIC_ID_REDACTED] в CRM"
+  },
+  {
+    "id": "keep_year_and_price",
+    "input": "Бюджет 150000 руб, старт в 2024 году",
+    "expected": "Бюджет 150000 руб, старт в 2024 году"
+  },
+  {
+    "id": "mixed",
+    "input": "Контакт: Иван, +79991234567, ivan@mail.ru, @ivan_tg, id 998877665544",
+    "expected": "Контакт: Иван, [PHONE_REDACTED], [EMAIL_REDACTED], [TELEGRAM_REDACTED], id [NUMERIC_ID_REDACTED]"
+  },
+  {
+    "id": "clean_no_pd",
+    "input": "Сколько стоит помощник для сайта с FAQ?",
+    "expected": "Сколько стоит помощник для сайта с FAQ?"
+  }
+]

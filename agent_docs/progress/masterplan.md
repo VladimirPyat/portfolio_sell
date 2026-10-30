@@ -10,3 +10,4 @@
 - 2026-10-30 STAGE_0_PHASE_A_REFRAME — two commercial cases outbound+onsite; widget carries demo pitch; no jinja; Qwen flash/plus via YAML.
 - 2026-10-30 STAGE_0_PHASE_A_COMPLETE — awaiting ✅ Phase B instructions.
 - 2026-10-30 STAGE_0_INSTRUCTIONS_READY — user may run @Coder on coder_0.md.
+- 2026-10-30T22:04:45+03:00 STAGE_0_COMPLETE — foundation + landing MVP done (TEST_PASS earlier); owner closed after about/brand polish. Next stage planning: S1 (KB + chat).

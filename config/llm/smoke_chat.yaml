@@ -1,0 +1,8 @@
+# Live / offline smoke task — flash model.
+task: smoke_chat
+provider: qwen
+model: qwen-flash
+temperature: 0.2
+retries: 3
+max_tokens: 256
+prompt: smoke_chat_v1.md

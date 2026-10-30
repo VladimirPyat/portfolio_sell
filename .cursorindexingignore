@@ -1,0 +1,10 @@
+# Large / generated — agents need not search these
+.venv/
+.cache/
+.ai_landing_skip/
+data/analogs/
+data/eval/results/
+data/eval/work/
+data/traces/
+data/tmp/
+uv.lock

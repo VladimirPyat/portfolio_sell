@@ -61,6 +61,7 @@ agent_docs/drafts/landing-work/
 
 # runtime / generated data (analog index, eval results, traces)
 data/analogs/
+data/eval/work/
 data/eval/results/
 data/traces/
 data/tmp/
