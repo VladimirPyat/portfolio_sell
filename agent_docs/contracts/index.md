@@ -3,7 +3,7 @@
 | Contract | Boundary | Status |
 |---|---|---|
 | `http_api.md` | landing widget ↔ backend api; estimate mode flags (Architect note v1.2.1); no leads, no Bitrix hook (v1.3) | REFINED in stage 0 (health-only now) |
-| `lead_form.md` | landing lead form ↔ RU-hosted lead handler ↔ email sink / spool (D-022…D-027) | DRAFT (Architect v1.3) — S0.3 |
+| `lead_form.md` | landing lead form ↔ RU-hosted lead handler ↔ email sink / spool (D-022…D-027) | REFINED in stage 0.3 |
 | `llm_layer.md` | all LLM users ↔ llm | REFINED in stage 0 (Qwen flash/plus via YAML) |
 | `guard.md` | api ↔ guard; widget redaction parity | REFINED in stage 0 (PD types frozen) |
 | `content.md` | content files ↔ landing / kb; sync SSOT; lead-form copy (v1.3) | REFINED in stage 0 (funnel cases A/B) |

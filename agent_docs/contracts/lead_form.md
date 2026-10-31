@@ -1,10 +1,11 @@
 # Contract: lead form ↔ lead handler (RU hosting)
 
-Status: DRAFT (Architect v1.3, 2026-10-31; amended after user answers) — S0.3
+Status: REFINED in stage 0.3 (Planner, 2026-10-31)
 
 Changelog:
 - v1.3: new contract. Replaces the Bitrix24 CRM form (D-003 → D-023). Decisions D-022…D-027.
 - v1.3 amended: phone required + any combination of email / Telegram / MAX (no single «preferred channel»); env vs config split with `dev`/`prod` profiles (D-028); retention 14 d and spool cap 100 come from config.
+- S0.3 Planner: endpoint `POST /lead` (fallback `/lead.cgi`); lead ID `YYMMDD-XXXXX`; phone normalization; no-JS time-trap rule; config key names fixed; package `deploy/sweb/lead_handler/`, tests path, CLI. See § Fixed in S0.3.
 
 ## Purpose
 The only channel for personal data (PD) in the system. The landing form posts to a handler on the **same origin** (RU shared hosting; RU VPS if the S0.3 probe fails). The handler delivers the lead to the owner's mailbox by SMTP. The EU backend is not involved.
@@ -73,5 +74,15 @@ One metadata line per request: timestamp, `lead_id` (if any), outcome (`sent` / 
 - Manual live-mail smoke: real send with the owner's `deploy/sweb/.env`, run by the human only (`live_mail` marker; never in `test_live.sh` / `check.sh`).
 - HITL on hosting: browser lead arrives with `#lead_id`; `.env`, config, spool not reachable over HTTP.
 
-## Open points (S0.3 Planner)
-Endpoint path; lead ID format; phone normalization; exact config key names; pytest import path for `deploy/sweb/`; probe results (cron, outbound 465/587).
+## Fixed in S0.3 (Planner)
+- **Endpoint:** `POST /lead` on the landing origin; `.htaccess` rewrites to `lead.cgi`. Without `mod_rewrite` the form uses `action="/lead.cgi"` (markup change only).
+- **Lead ID:** `YYMMDD-XXXXX` — UTC date + 5 Crockford-base32 chars from `secrets`.
+- **Phone:** digits only; 11 digits with leading `8` → `7`; 10 digits → prefix `7`; valid length `phone_digits_min..phone_digits_max` (10..15); mailed as `+<digits>`.
+- **Extra contacts:** `email` ≤ 254 chars, simple syntax check; `telegram`, `max` ≤ 64 chars, trimmed, free text.
+- **No-JS:** `form_ts` is filled by JS; missing → time trap skipped (honeypot, Origin, limit still apply); present and out of window → silent spam.
+- **Config keys** (`deploy/sweb/lead_config.json`, both profiles): `smtp_host`, `smtp_port`, `smtp_timeout_s`, `limit_per_day`, `min_fill_seconds`, `max_form_age_hours`, `spool_retention_days`, `spool_max_files`, `flush_batch`, `allowed_origins`, `site_origin`, `require_https`, `name_max`, `message_max`, `contact_max`, `email_max`, `phone_digits_min`, `phone_digits_max`, `state_dir`, `log_level`.
+- **Code layout:** package `deploy/sweb/lead_handler/` (stdlib); CGI entry `deploy/sweb/public_html/lead.cgi` + `.htaccess`; CLI `python -m lead_handler serve|flush|selftest [--send]`.
+- **Tests:** `tests/unit/lead_handler/` (pytest `pythonpath` includes `deploy/sweb`); live mail `tests/live/test_lead_mail.py`, marker `live_mail`, owner-run only.
+
+## Open points
+Probe results (HTTPS on free, CGI Python path, outbound 465/587, cron, `mod_rewrite`) — recorded in `manuals/manual_testing.md` § S0.3 by the owner.

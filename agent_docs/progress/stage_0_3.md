@@ -1,0 +1,4 @@
+# Stage 0.3 progress (append-only)
+
+- 2026-10-31 PHASE_A_COMPLETE — `plans/stage_0_3.md`; `lead_form.md` REFINED in S0.3 (endpoint `POST /lead`, lead ID `YYMMDD-XXXXX`, phone normalization, config keys, package/tests layout); system_design lead_form refined. Split S0.3a (local, agents) / S0.3b (hosting probe + HITL, owner). 6 questions to user (parallel S1 files, form placement, widget API base, Metrica, new paths, app dir). Awaiting user ✅ for Phase B.
+- 2026-10-31 INSTRUCTIONS_READY — user ✅ with answers: header CTA «Оставить заявку» on every page + widget → `lead.html`; widget API base → S1; Metrica counter → final deploy; new paths approved; hosting = file manager only → zip bundle; site folder `/home/s/scaredmai2/agents-lab_ru/` (`public_html/` + sibling `lead_app/`, Apache 2.2). `instructions/coder_0_3.md` + `tester_0_3.md`. Note for Architect: masterplan D-028 still says `~/agents_lab/.env` → now `<site>/lead_app/.env`.

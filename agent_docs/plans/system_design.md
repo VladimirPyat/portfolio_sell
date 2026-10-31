@@ -86,7 +86,7 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Purpose: accept the lead form POST, validate, filter spam, deliver the lead to the owner mailbox via SMTP; on SMTP failure spool and retry. D-022…D-026.
 - Runtime: Python ≥ 3.11 **stdlib only**; one WSGI app + thin CGI entry (sweb CGI / mod_wsgi); same code runs on a RU VPS behind any WSGI server if the probe fails. No imports from `src/`.
 - Inputs: form fields (phone required; optional email, Telegram, MAX in any combination; optional name, message; consent; honeypot; render timestamp); `Origin`/`Referer`; client IP (only hashed).
-- Hosting layout: `public_html/` gets `ai_landing/` + a thin CGI entry + `.htaccess`; app dir outside webroot (e.g. `~/agents_lab/`) holds the handler package, `lead_config.json`, `.env` (0600) and `state/` (0700). The entry only adds the app dir to `sys.path`.
+- Hosting layout: `public_html/` gets `ai_landing/` + a thin CGI entry + `.htaccess`; app dir outside webroot holds the handler package, `lead_config.json`, `.env` (0600) and `state/` (0700). S0.3: sweb site folder `/home/s/scaredmai2/agents-lab_ru/` → `public_html/` + sibling `lead_app/`; the entry resolves `../lead_app` relative to itself and adds it to `sys.path`.
 - Config (D-028): tracked `deploy/sweb/lead_config.json` with `dev`/`prod` profiles — SMTP host/port/timeout, `limit_per_day` (3), `min_fill_seconds` (3), `max_form_age_hours` (24), `spool_retention_days` (14), `spool_max_files` (100), `flush_batch`, `allowed_origins` (dev: localhost list) / `site_origin` (prod, required), field length caps, `state_dir` (relative to app dir), `log_level`. Profile chosen by `APP_ENV`.
 - Secrets/env: `deploy/sweb/.env` locally, `<app dir>/.env` on hosting (read by the handler itself — `SetEnv`/suexec irrelevant): `APP_ENV`, `LEAD_SMTP_USER`, `LEAD_SMTP_PASSWORD`, `LEAD_MAIL_TO`; optional `LEAD_<CONFIG_KEY>` overrides (owner permission on hosting). Process env wins over the file. Never in webroot, never logged.
 - Outputs: email «Заявка #<lead_id>» to `LEAD_MAIL_TO` (from `LEAD_SMTP_USER`, Reply-To = client email if given; PD only in the body); response `{ok, lead_id}` / redirect, or an error code.
@@ -94,7 +94,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Retry: cron flush if available on the tariff; else bounded flush at the start of each POST.
 - Sink: pluggable delivery (email now; CRM API / email-to-CRM later — D-027) behind the same form contract.
 - Success: offline tests (validation, honeypot, time trap, Origin, limit, spool/retry/expiry, no PD in log, SMTP mocked); manual live-mail smoke run by the owner; HITL on hosting.
-- Open (S0.3 Planner): endpoint path; lead ID format; phone normalization rules; exact config key names; how tests import `deploy/sweb/` (pytest pythonpath); upload procedure (panel vs SFTP).
+- REFINED in S0.3 (Planner): `POST /lead` (rewrite → `lead.cgi`); lead ID `YYMMDD-XXXXX`; phone → `+<digits>`; package `deploy/sweb/lead_handler/` with CLI `serve|flush|selftest`; local dev server serves `ai_landing/` + `/lead` on one origin; upload = bundle from `scripts/deploy/build_sweb_bundle.sh` via panel or SFTP. Details → `contracts/lead_form.md` § Fixed in S0.3.
+- Open: probe results (owner).
 
 ### kb
 - Purpose: load `content/` at start; select sections for a question (keywords/categories; vectors only if needed later).
