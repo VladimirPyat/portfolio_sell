@@ -55,6 +55,19 @@ def address_class(value):
     return "public"
 
 
+def forwarded_chain(env):
+    raw = env.get("HTTP_X_FORWARDED_FOR", "")
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def remote_matches_forwarded(env):
+    # Compares addresses without printing them: "yes" means the proxy already put the client IP into REMOTE_ADDR.
+    chain = forwarded_chain(env)
+    if not chain:
+        return "-"
+    return "yes" if chain[0] == env.get("REMOTE_ADDR", "") else "no"
+
+
 def main():
     here = Path(__file__).resolve().parent
     env = os.environ
@@ -74,6 +87,8 @@ def main():
         "via_rewrite (/probe without .cgi): %s" % ("yes" if request_uri.split("?")[0].rstrip("/").endswith("/probe") else "no"),
         "REMOTE_ADDR class: %s" % address_class(env.get("REMOTE_ADDR", "")),
         "X-Forwarded-For present: %s" % ("yes" if env.get("HTTP_X_FORWARDED_FOR") else "no"),
+        "X-Forwarded-For entries: %d" % len(forwarded_chain(env)),
+        "REMOTE_ADDR equals first X-Forwarded-For: %s" % remote_matches_forwarded(env),
     ]
     for port in SMTP_PORTS:
         lines.append("tcp %s:%d: %s" % (SMTP_HOST, port, tcp_check(SMTP_HOST, port)))

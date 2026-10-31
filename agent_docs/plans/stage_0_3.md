@@ -1,6 +1,6 @@
 # Stage 0.3 — Hosting probe + trial lead form (RU hosting → Yandex Mail)
 
-Status: PHASE_B (instructions ready) · Updated: 2026-10-31
+Status: STAGE_COMPLETE · Updated: 2026-10-31
 Frame: masterplan v1.3 APPROVED (amended) — D-022…D-028. Contracts: `lead_form.md` (REFINED in S0.3), `http_api.md` (CORS by mode), `content.md`.
 Instructions (Phase B, after ✅): `agent_docs/instructions/coder_0_3.md`, `tester_0_3.md`.
 

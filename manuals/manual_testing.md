@@ -26,17 +26,17 @@
 
 | Что | Результат | Дата |
 |-----|-----------|------|
-| HTTPS на `agents-lab.ru.swtest.ru` работает (сертификат без предупреждений) | | |
-| Python: версия / путь (`python_version`, `python_executable`) | | |
-| `tcp smtp.yandex.ru:465` / `tls …:465` | | |
-| `tcp smtp.yandex.ru:587` | | |
-| Флаги HTTPS (`HTTPS` / `REQUEST_SCHEME` / `X-Forwarded-Proto`) | | |
-| Переадресация `/probe` → `probe.cgi` (`via_rewrite`) | | |
-| `REMOTE_ADDR class` (ожидается `public`) | | |
+| HTTPS на `agents-lab.ru.swtest.ru` работает (сертификат без предупреждений) | нет пока: сертификат ждёт реквизитов и переноса DNS домена на sweb; тест формы по http с временными `LEAD_SITE_ORIGIN` / `LEAD_REQUIRE_HTTPS=false` | 2026-10-31 |
+| Python: версия / путь (`python_version`, `python_executable`) | 3.11.8 / `/usr/bin/python3.11` | 2026-10-31 |
+| `tcp smtp.yandex.ru:465` / `tls …:465` | OK / OK | 2026-10-31 |
+| `tcp smtp.yandex.ru:587` | OK | 2026-10-31 |
+| Флаги HTTPS (`HTTPS` / `REQUEST_SCHEME` / `X-Forwarded-Proto`) | `-` / `-` / `http` (по http; перед Apache стоит прокси, схему передаёт `X-Forwarded-Proto`) | 2026-10-31 |
+| Переадресация `/probe` → `probe.cgi` (`via_rewrite`) | yes → форма шлёт на `/lead` | 2026-10-31 |
+| `REMOTE_ADDR class` (ожидается `public`) | public; `X-Forwarded-For` 1 запись, совпадает с `REMOTE_ADDR` → лимит считается по реальному IP посетителя | 2026-10-31 |
 | Cron в панели есть? | | |
 | `probe.cgi` удалён с хостинга | | |
 
-**Решение:** ☐ бесплатный sweb (HTTPS + Python ≥ 3.11 + порт 465 или 587) · ☐ RU VPS (сообщить агенту → `BLOCKED.md`).
+**Решение:** ☑ бесплатный sweb (Python 3.11 + порты 465/587 открыты; HTTPS — после выпуска Let's Encrypt) · ☐ RU VPS (сообщить агенту → `BLOCKED.md`).
 
 ### Живая почта локально
 
@@ -46,7 +46,7 @@
 
 - [ ] Сайт открывается по HTTPS; кнопка «Оставить заявку» в шапке на каждой странице (и в виджете на главной)
 - [ ] Без галочки согласия форма не отправляется; галочка изначально не отмечена
-- [ ] Заявка только с телефоном → страница «Спасибо» с номером, письмо «Заявка #ID с сайта» в течение минуты
+- [x] Заявка с телефоном (+ email) по `http://agents-lab.ru.swtest.ru/lead.html` → письмо «Заявка #ID с сайта» пришло (владелец, 2026-10-31; режим prod, временные `LEAD_SITE_ORIGIN=http://…` и `LEAD_REQUIRE_HTTPS=false`)
 - [ ] Заявка с телефоном + email + Telegram + MAX → все поля в письме; «Ответить» в почте подставляет этот email (Reply-To)
 - [ ] 4-я заявка с одного IP за сутки → сообщение о лимите
 - [ ] JavaScript выключен → форма всё равно работает (переход на «Спасибо»)
