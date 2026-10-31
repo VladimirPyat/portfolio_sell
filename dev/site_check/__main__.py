@@ -4,10 +4,38 @@ from __future__ import annotations
 
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 LANDING = REPO / "ai_landing"
+SWEB = REPO / "deploy" / "sweb"
+
+LEAD_PAGE = "lead.html"
+LEAD_ACTIONS = {"/lead", "/lead.cgi"}
+LEAD_FIELDS = ("phone", "email", "telegram", "max", "name", "message", "consent")
+HONEYPOT_FIELD = "website"
+FORM_TS_FIELD = "form_ts"
+MASK_CLASS = "ym-disable-keys"
+SITE_HEADER = re.compile(r"""<header\b[^>]*class=["'][^"']*\bsite-header\b.*?</header>""", re.S)
+HEADER_LEAD_LINK = re.compile(r"""href\s*=\s*["'](?:\.\./)*lead\.html["']""", re.I)
+
+# deploy/sweb scan: never open env files (except the template) or the runtime state dir.
+SWEB_SKIP_DIRS = {"state", "__pycache__"}
+SWEB_TEMPLATE = ".env.example"
+SWEB_SECRET_PATTERNS = [
+    (
+        re.compile(r"(?m)^[ \t]*(?:export[ \t]+)?LEAD_SMTP_PASSWORD[ \t]*=[ \t]*[^\s#]"),
+        "non-empty LEAD_SMTP_PASSWORD",
+    ),
+    (re.compile(r"sk-[A-Za-z0-9]{10,}"), "openai-like key"),
+    (re.compile(r"AKIA[0-9A-Z]{16}"), "aws access key"),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key block"),
+    (
+        re.compile(r"""(?i)(password|passwd|secret|token)\s*[:=]\s*["'][^"'\s]{8,}["']"""),
+        "hardcoded credential",
+    ),
+]
 
 SECRET_PATTERNS = [
     (re.compile(r"sk-[A-Za-z0-9]{10,}"), "openai-like key"),
@@ -43,6 +71,103 @@ TAG_STYLE_SMELL = re.compile(
 )
 
 
+class _FormParser(HTMLParser):
+    """Collect <form> and control attributes of a page (stdlib parser, no deps)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.forms: list[dict[str, str | None]] = []
+        self.controls: list[tuple[str, dict[str, str | None]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        data = {key.lower(): value for key, value in attrs}
+        if tag == "form":
+            self.forms.append(data)
+        elif tag in {"input", "textarea", "select"}:
+            self.controls.append((tag, data))
+
+
+def _check_lead_form(path: Path) -> list[str]:
+    """Rules from lead_form.md / landing-site.mdc for the lead page."""
+    rel = path.relative_to(REPO)
+    parser = _FormParser()
+    parser.feed(path.read_text(encoding="utf-8"))
+    errors: list[str] = []
+    lead_forms = [
+        form for form in parser.forms if (form.get("action") or "").strip() in LEAD_ACTIONS
+    ]
+    if len(lead_forms) != 1:
+        errors.append(f"{rel}: expected one form with action in {sorted(LEAD_ACTIONS)}")
+    elif (lead_forms[0].get("method") or "").lower() != "post":
+        errors.append(f"{rel}: lead form method must be post")
+
+    by_name: dict[str, dict[str, str | None]] = {}
+    for tag, attrs in parser.controls:
+        name = attrs.get("name") or ""
+        input_type = (attrs.get("type") or "text").lower() if tag == "input" else tag
+        if input_type == "file":
+            errors.append(f"{rel}: file inputs are forbidden")
+        if name:
+            by_name.setdefault(name, attrs)
+        if tag in {"input", "textarea", "select"} and input_type not in {"submit", "button"}:
+            classes = (attrs.get("class") or "").split()
+            if MASK_CLASS not in classes:
+                errors.append(f"{rel}: control '{name or tag}' lacks Metrica mask class")
+
+    for field in (*LEAD_FIELDS, HONEYPOT_FIELD, FORM_TS_FIELD):
+        if field not in by_name:
+            errors.append(f"{rel}: lead form field '{field}' missing")
+    phone = by_name.get("phone")
+    if phone is not None and "required" not in phone:
+        errors.append(f"{rel}: phone must be required")
+    consent = by_name.get("consent")
+    if consent is not None:
+        if (consent.get("type") or "").lower() != "checkbox":
+            errors.append(f"{rel}: consent must be a checkbox")
+        if "checked" in consent:
+            errors.append(f"{rel}: consent must not be pre-checked")
+        if "required" not in consent:
+            errors.append(f"{rel}: consent must be required")
+    honeypot = by_name.get(HONEYPOT_FIELD)
+    if honeypot is not None and honeypot.get("tabindex") != "-1":
+        errors.append(f"{rel}: honeypot must have tabindex=-1")
+    form_ts = by_name.get(FORM_TS_FIELD)
+    if form_ts is not None and (form_ts.get("type") or "").lower() != "hidden":
+        errors.append(f"{rel}: form_ts must be a hidden input")
+    return errors
+
+
+def _iter_sweb_files(root: Path) -> list[Path]:
+    """Files under deploy/sweb/ except env files (template allowed) and state/ caches."""
+    if not root.is_dir():
+        return []
+    out: list[Path] = []
+    for path in sorted(root.rglob("*")):
+        rel_parts = path.relative_to(root).parts
+        if any(part in SWEB_SKIP_DIRS for part in rel_parts[:-1]):
+            continue
+        name = path.name
+        if name.startswith(".env") and name != SWEB_TEMPLATE:
+            continue
+        if path.is_file() and not path.is_symlink():
+            out.append(path)
+    return out
+
+
+def _check_sweb_secrets() -> list[str]:
+    errors: list[str] = []
+    for path in _iter_sweb_files(SWEB):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        rel = path.relative_to(REPO)
+        for pattern, label in SWEB_SECRET_PATTERNS:
+            if pattern.search(text):
+                errors.append(f"{rel}: possible secret ({label})")
+    return errors
+
+
 def _iter_files(root: Path) -> list[Path]:
     if not root.is_dir():
         return []
@@ -68,10 +193,22 @@ def check() -> int:
         LANDING / "css" / "components.css",
         LANDING / "js" / "pd_redact.js",
         LANDING / "js" / "widget.js",
+        LANDING / LEAD_PAGE,
+        LANDING / "thanks.html",
+        LANDING / "js" / "lead_form.js",
     ]
     for path in required:
         if not path.is_file():
             errors.append(f"missing required file: {path.relative_to(REPO)}")
+
+    for page in sorted(LANDING.rglob("*.html")):
+        text = page.read_text(encoding="utf-8", errors="replace")
+        header = SITE_HEADER.search(text)
+        if header and not HEADER_LEAD_LINK.search(header.group(0)):
+            errors.append(f"{page.relative_to(REPO)}: header lacks «Оставить заявку» → lead.html")
+    if (LANDING / LEAD_PAGE).is_file():
+        errors.extend(_check_lead_form(LANDING / LEAD_PAGE))
+    errors.extend(_check_sweb_secrets())
 
     for path in _iter_files(LANDING):
         text = path.read_text(encoding="utf-8", errors="replace")

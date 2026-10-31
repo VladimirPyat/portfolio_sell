@@ -31,18 +31,19 @@ package = false
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "deploy/sweb"]
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "live: calls real LLM providers (deselected by default)",
+    "live_mail: sends a real email (owner only)",
 ]
-addopts = "-m 'not live'"
+addopts = "-m 'not live and not live_mail'"
 
 [tool.ruff]
 cache-dir = ".cache/ruff"
 target-version = "py311"
 line-length = 100
-src = ["src", "dev", "tests"]
+src = ["src", "dev", "tests", "deploy/sweb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -50,8 +51,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 cache_dir = ".cache/mypy"
 python_version = "3.11"
-mypy_path = "src"
-packages = ["core", "llm", "guard", "api"]
+mypy_path = "src:deploy/sweb"
+packages = ["core", "llm", "guard", "api", "lead_handler"]
 strict = false
 warn_return_any = true
 warn_unused_ignores = true

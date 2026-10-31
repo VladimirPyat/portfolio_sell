@@ -1,0 +1,40 @@
+{
+  "_note": "Fake lead data for S0.3 lead handler tests. Never put real contacts here.",
+  "leads": {
+    "phone_only": {"phone": "8 (999) 123-45-67"},
+    "phone_email": {"phone": "+7 999 123-45-67", "email": "client@example.com"},
+    "phone_telegram": {"phone": "9991234567", "telegram": "@fake_client"},
+    "phone_max": {"phone": "+7 (999) 123 45 67", "max": "fake.client.max"},
+    "all_contacts": {
+      "phone": "+44 20 7946 0958",
+      "email": "all.contacts@example.org",
+      "telegram": "https://t.me/fake_all_contacts",
+      "max": "+7 999 765-43-21",
+      "name": "Тест Тестович",
+      "message": "Нужен ассистент для сайта.\r\nВторая строка без конфиденциальных данных."
+    }
+  },
+  "expected_phone": {
+    "phone_only": "+79991234567",
+    "phone_email": "+79991234567",
+    "phone_telegram": "+79991234567",
+    "phone_max": "+79991234567",
+    "all_contacts": "+442079460958"
+  },
+  "phone_cases": [
+    {"input": "8 (999) 123-45-67", "expected": "+79991234567"},
+    {"input": "89991234567", "expected": "+79991234567"},
+    {"input": "9991234567", "expected": "+79991234567"},
+    {"input": "+7 999 123-45-67", "expected": "+79991234567"},
+    {"input": "79991234567", "expected": "+79991234567"},
+    {"input": "+44 20 7946 0958", "expected": "+442079460958"},
+    {"input": "+380 44 123 4567", "expected": "+380441234567"},
+    {"input": "123456789012345", "expected": "+123456789012345"},
+    {"input": "12345", "expected": null},
+    {"input": "123456789", "expected": null},
+    {"input": "1234567890123456", "expected": null},
+    {"input": "телефон", "expected": null},
+    {"input": "", "expected": null}
+  ],
+  "bad_emails": ["not-an-email", "user@host", "user name@example.com", "@example.com", "user@"]
+}

@@ -1,0 +1,17 @@
+# Backend tunables per mode (D-028). Mode = APP_ENV (dev | prod) from env; secrets stay in .env.
+# prod: site_origin is required (landing origin, e.g. https://agents-lab.ru); CORS = [site_origin].
+
+dev:
+  log_level: INFO
+  chat_limit_per_day: 20
+  estimate_limit_per_day: 1
+  cors_origins:
+    - "*"
+  site_origin: ""
+
+prod:
+  log_level: INFO
+  chat_limit_per_day: 20
+  estimate_limit_per_day: 1
+  cors_origins: []
+  site_origin: ""

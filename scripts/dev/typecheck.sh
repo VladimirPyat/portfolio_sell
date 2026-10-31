@@ -4,4 +4,4 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=env.sh
 source "${ROOT}/scripts/dev/env.sh"
 cd "${ROOT}"
-exec uv run --locked mypy src/ dev/
+exec uv run --locked mypy src/ dev/ deploy/sweb/

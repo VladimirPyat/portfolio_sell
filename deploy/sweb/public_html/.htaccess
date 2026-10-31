@@ -1,0 +1,31 @@
+# agents-lab: static site + lead form CGI (sweb, Apache 2.2; 2.4 branches via IfModule)
+Options +ExecCGI -Indexes -MultiViews
+AddHandler cgi-script .cgi
+DirectoryIndex index.html
+
+# POST /lead -> lead.cgi (without mod_rewrite the form uses action="/lead.cgi")
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^lead/?$ lead.cgi [L]
+</IfModule>
+
+# Deny dotfiles (.env, .htaccess, ...) and data/source files
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<FilesMatch "\.(py|pyc|json|log|ini|cfg|conf|env|sh)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

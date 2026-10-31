@@ -7,10 +7,10 @@
 | Документ | О чём |
 |----------|--------|
 | [architecture.md](architecture.md) | Модули, границы, потоки данных, дерево проекта |
-| [configuration_guide.md](configuration_guide.md) | Что крутить в env и YAML (провайдеры, лимиты, Битрикс, Метрика) |
-| [quickstart.md](quickstart.md) | Как поднять систему локально |
-| [deploy.md](deploy.md) | Pages + EU Docker/Caddy, домен, CORS, секреты |
-| [manual_testing.md](manual_testing.md) | HITL: лид, маски Метрики, классификация, аналоги, КП |
+| [configuration_guide.md](configuration_guide.md) | Что крутить в env и конфигах (режимы dev/prod, провайдеры, лимиты, форма заявки, Метрика) |
+| [quickstart.md](quickstart.md) | Как поднять систему и форму заявки локально |
+| [deploy.md](deploy.md) | RU-хостинг sweb (сайт + форма заявки, пошагово), EU-бэкенд (S3) |
+| [manual_testing.md](manual_testing.md) | HITL: проба хостинга, заявки и почта, маски Метрики, классификация, аналоги, КП |
 
 Корень репозитория: [README.md](../README.md).
 

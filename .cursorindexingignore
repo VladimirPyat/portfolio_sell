@@ -7,4 +7,5 @@ data/eval/results/
 data/eval/work/
 data/traces/
 data/tmp/
+deploy/sweb/state/
 uv.lock
