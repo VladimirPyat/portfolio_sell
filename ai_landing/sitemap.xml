@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Draft URLs for agents-lab.ru — update paths if hosting layout changes. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://agents-lab.ru/</loc></url>
+  <url><loc>https://agents-lab.ru/about.html</loc></url>
+  <url><loc>https://agents-lab.ru/cases/</loc></url>
+  <url><loc>https://agents-lab.ru/cases/order-scout.html</loc></url>
+  <url><loc>https://agents-lab.ru/cases/site-assistant.html</loc></url>
+  <url><loc>https://agents-lab.ru/faq.html</loc></url>
+  <url><loc>https://agents-lab.ru/lead.html</loc></url>
+  <url><loc>https://agents-lab.ru/policy.html</loc></url>
+  <url><loc>https://agents-lab.ru/consent.html</loc></url>
+</urlset>

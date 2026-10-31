@@ -1,0 +1,50 @@
+/* Tokens + minimal reset — tag selectors only for normalize, not brand layout */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+:root {
+  --color-ink: #1a2332;
+  --color-ink-muted: #4a5568;
+  --color-paper: #eef2f6;
+  --color-paper-deep: #d9e2ec;
+  --color-surface: #ffffff;
+  --color-accent: #0d7a6f;
+  --color-accent-hover: #0a5f56;
+  --color-accent-soft: #d4f0ec;
+  --color-line: #c5d0dc;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fff6e5;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-body: "Segoe UI", "Helvetica Neue", Helvetica, sans-serif;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+  --radius: 2px;
+  --max-width: 68rem;
+  --shadow-soft: 0 1px 0 rgba(26, 35, 50, 0.06);
+}

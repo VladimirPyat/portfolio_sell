@@ -1,0 +1,5 @@
+# Draft for agents-lab.ru — finalize at deploy (Search Console / hosting).
+User-agent: *
+Allow: /
+
+Sitemap: https://agents-lab.ru/sitemap.xml

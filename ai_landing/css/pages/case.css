@@ -1,0 +1,92 @@
+/* Case detail pages */
+
+.case-hero {
+  padding: var(--space-5) 0 var(--space-4);
+}
+
+.case-hero__eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.8rem;
+}
+
+.case-hero__title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  line-height: 1.15;
+}
+
+.case-hero__lead {
+  margin: 0;
+  color: var(--color-ink-muted);
+  max-width: 40rem;
+}
+
+.case-block {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  box-shadow: var(--shadow-soft);
+}
+
+.case-block__title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.case-block__body {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.case-block__body + .case-block__body {
+  margin-top: var(--space-3);
+}
+
+.case-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--color-ink-muted);
+}
+
+.case-steps__item {
+  margin-bottom: var(--space-2);
+}
+
+.case-footnote {
+  margin: var(--space-3) 0 0;
+  font-size: 0.85rem;
+  color: var(--color-ink-muted);
+  border-left: 3px solid var(--color-accent);
+  padding-left: var(--space-3);
+}
+
+.demo-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-4);
+}
+
+.demo-callout__text {
+  margin: 0;
+  flex: 1;
+  min-width: 12rem;
+}
+
+.demo-callout__hint {
+  margin: var(--space-1) 0 0;
+  font-size: 0.8rem;
+  color: var(--color-ink-muted);
+}
