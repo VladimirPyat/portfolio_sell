@@ -1,6 +1,8 @@
 # Contract: estimate pipeline (estimator → analogs → pricing → proposal)
 
-Status: DRAFT (Architect v1.2.1) — tag-based analogs (D-017); modes (D-020); round cap + Bitrix CTA (D-021); parser reuse (D-019).
+Status: DRAFT (Architect v1.2.1; v1.3 note) — tag-based analogs (D-017); modes (D-020); round cap + lead-form CTA (D-021); parser reuse (D-019).
+
+Changelog: v1.3 — CTA target is the site lead form (D-023), not Bitrix (D-027); `bitrix` stays only as a possible analog **tag**.
 
 ## Purpose
 Turn a redacted ТЗ into a КП (or brief text) with price and timeline bands; numbers come from code, not from the LLM. Modes and clarification rounds change UX and render shape only — not pricing rules. The client always gets a primary estimate when the ТЗ is in-scope; remaining unknowns are listed, not used as an excuse to skip bands.
@@ -29,7 +31,7 @@ Modes must **not** put final ₽ in the LLM (D-006). Pricing stays deterministic
 - Under `ask_now`: at most that many interactive clarification cycles; each cycle may produce `questions[]` for the widget.
 - After the cap (or when policy is `defer_in_kp`): leftover gaps → `open_questions[]`, written into КП / plain text («надо будет прояснить…»).
 - Pipeline **still** finishes: effort → pricing → proposal with primary price/timeline bands (internally blended with analog history).
-- КП / widget CTA: Bitrix24 lead form for a detailed case review — estimate is preliminary, not empty bot chatter.
+- КП / widget CTA: site lead form (D-023) for a detailed case review — estimate is preliminary, not empty bot chatter.
 - **Never** disclose fl.ru, the analog order database, or that bands come from scraped bids (D-007). Client-facing copy stays aggregate experience language only.
 
 ## Steps and shapes
@@ -46,7 +48,7 @@ Modes must **not** put final ₽ in the LLM (D-006). Pricing stays deterministic
    - Runtime index rows have no free-text description in prompts or КП; source of bands never exposed to the client (D-007).
 5. Pricing `(effort, analog band, config/pricing)` → `{price_min, price_max, weeks_min, weeks_max, basis[]}`.
 6. Proposal render by `output_format`:
-   - `html_blank` → HTML (Jinja2, print CSS, disclaimer «не является офертой»; `open_questions` when present; Bitrix form CTA).
+   - `html_blank` → HTML (Jinja2, print CSS, disclaimer «не является офертой»; `open_questions` when present; lead-form CTA).
    - `plain_text` → short text for a table/spreadsheet row (bands + deferred questions summary; no analog free text).
 
 ## Errors
@@ -56,4 +58,4 @@ Schema violation after repair → `provider_unavailable`; empty analog set → p
 Classifier+tagger eval vs labeled set; judge rubric on sample ТЗ; pricing unit tests; assert no analog title/description / fl.ru / «база заказов» appears in КП, plain_text, or client-facing prompts; assert lookup never calls an embedding API; assert both clarification policies and both output formats are reachable without a second pipeline; assert round-cap path still emits bands; assert LLM output never contains final ₽.
 
 ## Open points
-Exact tag vocabulary and rates (owner, S2); merging step 3 into fewer LLM calls; search cap; КП section list + Bitrix CTA wording; how the built index is copied to the EU server (out of git); config key names / file for mode defaults and `max_clarification_rounds`; SSE events for clarification turns; plain_text column layout; S4 sink for brief results (parser stage only).
+Exact tag vocabulary and rates (owner, S2); merging step 3 into fewer LLM calls; search cap; КП section list + lead-form CTA wording; how the built index is copied to the EU server (out of git); config key names / file for mode defaults and `max_clarification_rounds`; SSE events for clarification turns; plain_text column layout; S4 sink for brief results (parser stage only).

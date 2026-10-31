@@ -40,8 +40,9 @@ manifest.md
 .venv/
 .cache/
 
-# secrets
+# secrets (pattern matches .env at any depth: root = EU backend, deploy/sweb/.env = RU hosting)
 .env
+deploy/sweb/.env
 *.pem
 *.key
 credentials.json
@@ -53,8 +54,10 @@ service-account*.json
 docs/**/*.csv
 docs/output.csv
 
-# static marketing site (own repo later; generated/edited from content/)
-ai_landing/
+# static marketing site: tracked since masterplan v1.3 (D-001 amended); site_check guards secrets
+
+# RU-hosting lead handler local state (spool with PD, IP-hash counters, meta log)
+deploy/sweb/state/
 
 # ephemeral skill scratch (facts/brief while packaging a case)
 agent_docs/drafts/landing-work/
