@@ -74,12 +74,28 @@ cd ai_landing && python -m http.server 5500
 
 Контент-SSOT: `content/` — сначала править markdown, затем HTML.
 
-## Архив для хостинга
+## Выкладка на хостинг sweb (коротко)
 
-```bash
-scripts/deploy/build_sweb_bundle.sh --noindex
-# → data/tmp/sweb_bundle.zip; загрузка — manuals/deploy.md
-```
+Подробности, проба хостинга и типовые проблемы — в [deploy.md](deploy.md).
+
+1. Соберите архив:
+   ```bash
+   scripts/deploy/build_sweb_bundle.sh --noindex
+   # → data/tmp/sweb_bundle.zip
+   ```
+2. **Загрузите сайт.** Положите `data/tmp/sweb_bundle.zip` в папку `agents-lab_ru/` (не в `public_html`) и распакуйте его там с заменой файлов. Проверьте, что `lead_app/` лежит рядом с `public_html/`, затем удалите архив с хостинга.
+3. **Права:** `public_html/lead.cgi` — 755.
+4. **Секреты.** Создайте файл `lead_app/.env` с правами 600 (при обновлении сайта он сохраняется — архив его не содержит):
+   ```
+   APP_ENV=prod
+   LEAD_SMTP_USER=vladimirpyatnitskij@yandex.ru
+   LEAD_SMTP_PASSWORD=<пароль приложения>
+   LEAD_MAIL_TO=vpyatnitsky@yandex.ru
+   LEAD_SITE_ORIGIN=http://agents-lab.ru.swtest.ru
+   LEAD_REQUIRE_HTTPS=false
+   ```
+   Последние две строки временные — пока нет HTTPS. `APP_ENV=prod` обязателен: с `dev` форма на хостинге отвечает «Форму не удалось отправить с этой страницы».
+5. **Проверьте форму.** Откройте `http://agents-lab.ru.swtest.ru/lead.html`, введите свой телефон, отметьте согласие и отправьте. Должно открыться «спасибо», а на почту прийти письмо «Заявка #… с сайта».
 
 ## Live LLM
 
