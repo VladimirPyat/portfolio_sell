@@ -5,11 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from api.main import create_app
-from core.settings import AppConfigError, Settings
+from core.settings import AppConfigError, AppProfile, Settings
+from tests.chat_support import make_settings, profile_dict, write_config
 
 REPO = Path(__file__).resolve().parents[2]
 SITE = "https://agents-lab.ru"
@@ -124,3 +126,104 @@ def test_unknown_profile_key_rejected(tmp_path: Path, no_app_env: pytest.MonkeyP
                                                          "  site_origin: \"\"\n  bitrix: x\n", 1))
     with pytest.raises(AppConfigError):
         _settings(cfg)
+
+
+# ---- Stage 1 sections (tester_1 §1: test_app_config extension) -------------------------------
+
+S1_SECTIONS = ("limits", "chat", "kb", "ip", "traces")
+
+
+@pytest.mark.parametrize("app_env", ["dev", "prod"])
+def test_tracked_app_yaml_has_s1_sections(app_env: str) -> None:
+    data = yaml.safe_load((REPO / "config" / "app.yaml").read_text(encoding="utf-8"))
+    for section in S1_SECTIONS:
+        assert section in data[app_env], f"{app_env} lacks {section}"
+    profile = AppProfile.model_validate(data[app_env])
+    assert profile.chat.max_message_chars == 1000
+    assert profile.chat.history_max_messages == 40
+    assert profile.chat.session_ttl_minutes == 120
+    assert profile.kb.lead_form_path == "/lead.html"
+    assert profile.ip.source == "direct"
+    assert profile.traces.retention_days == 30
+    assert profile.limits.day_timezone == "Europe/Moscow"
+    assert profile.chat.log_session_id is False
+
+
+def test_s1_sections_load_in_dev_and_prod(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    dev = make_settings(tmp_path / "d", app_env="dev")
+    prod = make_settings(tmp_path / "p", app_env="prod")
+    for s in (dev, prod):
+        assert s.profile.chat.max_message_chars == 1000
+        assert s.profile.kb.max_entries == 6
+        assert str(s.day_timezone) == "Europe/Moscow"
+        assert s.traces_dir.is_absolute()
+        assert s.kb_content_dir.is_dir()
+    assert prod.cors_origins == ["https://agents-lab.example"]
+
+
+def _yaml_with(tmp_path: Path, **overrides: object) -> Path:
+    dev = profile_dict(traces_dir=tmp_path / "traces")
+    for dotted, value in overrides.items():
+        section, _, key = dotted.partition("__")
+        if key:
+            dev[section][key] = value  # type: ignore[index]
+        else:
+            dev[section] = value
+    prod = dict(dev, site_origin="https://agents-lab.example", cors_origins=[])
+    return write_config(tmp_path, dev, prod)
+
+
+def test_ru_proxy_hash_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(AppConfigError, match="ru_proxy_hash"):
+        _settings(_yaml_with(tmp_path, ip__source="ru_proxy_hash"))
+
+
+def test_unknown_ip_source_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(AppConfigError):
+        _settings(_yaml_with(tmp_path, ip__source="header_magic"))
+
+
+def test_chat_limit_zero_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(AppConfigError):
+        _settings(_yaml_with(tmp_path, chat_limit_per_day=0))
+
+
+def test_estimate_limit_zero_accepted(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    s = _settings(_yaml_with(tmp_path, estimate_limit_per_day=0))
+    assert s.estimate_limit_per_day == 0
+
+
+def test_bad_timezone_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(AppConfigError, match="timezone"):
+        _settings(_yaml_with(tmp_path, limits__day_timezone="Mars/Olympus_Mons"))
+
+
+def test_bad_trusted_proxy_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(AppConfigError):
+        _settings(_yaml_with(tmp_path, ip__trusted_proxies=["not-an-ip"]))
+
+
+def test_unknown_key_in_s1_section_rejected(
+    tmp_path: Path, no_app_env: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(AppConfigError):
+        _settings(_yaml_with(tmp_path, chat__history_forever=True))
+
+
+def test_log_session_id_allowed_in_dev(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    s = _settings(_yaml_with(tmp_path, chat__log_session_id=True))
+    assert s.profile.chat.log_session_id is True
+
+
+def test_log_session_id_rejected_in_prod(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+    cfg = _yaml_with(tmp_path, chat__log_session_id=True)
+    no_app_env.setenv("APP_ENV", "prod")
+    with pytest.raises(AppConfigError, match="log_session_id"):
+        _settings(cfg)
+
+
+def test_lead_form_path_must_be_root_absolute(
+    tmp_path: Path, no_app_env: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(AppConfigError):
+        _settings(_yaml_with(tmp_path, kb__lead_form_path="//evil.example/lead"))
