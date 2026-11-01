@@ -3,6 +3,7 @@
 Status: REFINED in stage 1 (Planner 2026-10-31) · new contract (masterplan module `assistant`; pattern → `llm-wrapper-design`)
 
 Changelog:
+- S1 (owner decision, 2026-11-01): `chat_turn` log without `session_id` by default; debug flag `chat.log_session_id` (rejected in prod). Answerer prompt → `assistant_answer_v2.md` (BUG-001, VPN rule).
 - S1 (v1.4 sync, 2026-11-01): miss retention 30 d; miss record without `session_id`; privacy answer rule without overclaim (D-029).
 - S1: first version — two LLM tasks, classifier labels (intent / kind / tags), question vs objection vs provocation rules + few-shots, answerer grounding rules, templates, server-side session store, KB-miss log + `form_sent` marker, metadata logging.
 
@@ -69,7 +70,7 @@ Rules (prompt text in English or Russian; examples in Russian):
 
 (The VPN question is on-topic — answered by the hard rule below, not refused as off-topic.)
 
-## Answerer (task `assistant_answer`, prompt `assistant_answer_v1.md`)
+## Answerer (task `assistant_answer`, prompt `assistant_answer_v2.md`; v1 kept)
 Output schema:
 ```json
 {"answered": true, "reply": "<Russian text, may contain [text](/path) links>",
@@ -106,7 +107,7 @@ Provider/model per step from task YAML only. No automatic runtime failover: a pr
 - Retention: `traces.retention_days` (30, D-004 v1.4); `scripts/maintenance/prune_traces.py` deletes files older than retention (`--dry-run` default; real delete only on the server cron, S3).
 
 ## Metadata log (every turn)
-`{ts, event: "chat_turn", session_id, intent, kind, action, tags_n, retrieved_n, answered, classify_fallback, models, prompts, tokens, duration_ms}` — no text.
+`{ts, event: "chat_turn", intent, kind, action, tags_n, retrieved_n, answered, classify_fallback, models, prompts, tokens, duration_ms}` — no text, no `session_id` (it would let a KB-miss record be joined to the session's other turns by time). Debug only: `chat.log_session_id: true` adds `session_id`; startup fails if it is set in the prod profile.
 
 ## Errors
 `provider_unavailable` (transport errors after retries, or answerer invalid after repair) — the message still counted; session keeps the user message. Other exceptions → `internal`. No provider messages or stack traces in responses.

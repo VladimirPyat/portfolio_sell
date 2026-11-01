@@ -37,7 +37,7 @@ ChatGPT не знает ваших цен, ассортимента и усло�
 
 ## Просто подключите всё через VPN, все так делают.
 
-<!-- id: obj-tech-vpn; tags: [compliance, providers, sanctions]; case: none; related: [tech-no-bypass]; links: [] -->
+<!-- id: obj-tech-vpn; tags: [compliance, providers, sanctions, vpn, bypass]; case: none; related: [tech-no-bypass]; links: [] -->
 
 Мы соблюдаем законы и не используем средства для обхода блокировок — и не советуем их. Для доступа к моделям есть легальные варианты: подключение через посредников, китайские и российские модели, размещение модели на собственных серверах. Подберём вариант под вашу задачу.
 

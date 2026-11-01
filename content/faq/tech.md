@@ -38,7 +38,7 @@ tags: [tech, hallucination, models, stack, hosting, integrations, limits]
 
 ## Что будет, если зарубежные модели заблокируют или отключат для России?
 
-<!-- id: tech-provider-blocks; tags: [models, providers, sanctions, russian_models, chinese_models, self_hosted]; case: none; links: [#lead-form] -->
+<!-- id: tech-provider-blocks; tags: [models, providers, sanctions, russian_models, chinese_models, self_hosted, bypass]; case: none; links: [#lead-form] -->
 
 Мы не привязываем проект к одному поставщику модели: модель подключается через настройку, и её можно заменить без переписывания помощника. К американским моделям есть легальные способы подключения через посредников. Есть китайские модели, некоторые из них можно оплачивать российскими картами. Российские модели тоже хорошо справляются со многими задачами. Для больших объёмов возможен вариант с размещением открытых моделей на собственных серверах.
 
@@ -50,6 +50,6 @@ tags: [tech, hallucination, models, stack, hosting, integrations, limits]
 
 ## Нужен ли для работы приложения VPN или другие средства обхода блокировок?
 
-<!-- id: tech-no-bypass; tags: [models, providers, sanctions, compliance]; case: none; links: [] -->
+<!-- id: tech-no-bypass; tags: [models, providers, sanctions, compliance, vpn, bypass]; case: none; links: [] -->
 
 Нет. Мы соблюдаем законы и не используем средства для обхода блокировок — и не советуем их заказчикам. Для доступа к моделям есть легальные варианты: подключение через посредников, китайские и российские модели, размещение модели на собственных серверах.

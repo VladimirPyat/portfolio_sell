@@ -45,6 +45,39 @@
 | `cors_origins` | Только `dev` (`["*"]`, без cookies). В `prod` не используется |
 | `site_origin` | `prod`: адрес лендинга (например, `https://agents-lab.ru`). Пусто в `prod` → бэкенд **не стартует**. CORS в `prod` = только этот адрес |
 
+`chat_limit_per_day` должен быть ≥ 1; `estimate_limit_per_day: 0` — без лимита (для оценщика ТЗ, S2).
+
+Разделы чата (S1), одинаковые в `dev` и `prod`. Неверное значение (неизвестный часовой пояс, `ip.source: ru_proxy_hash`, размер < 1, лишний ключ) — бэкенд не стартует, в ошибке назван ключ.
+
+| Ключ | Что значит | По умолчанию |
+|------|------------|--------------|
+| `limits.day_timezone` | Когда «начинаются новые сутки» для лимитов, соли IP-хеша и имени файла журнала промахов | `Europe/Moscow` |
+| `chat.max_message_chars` | Максимум символов в сообщении (длиннее → ошибка `too_long`, не учитывается в лимите) | 1000 |
+| `chat.history_max_messages` | Сколько сообщений сессии хранится на сервере | 40 |
+| `chat.session_ttl_minutes` | Через сколько минут тишины сессия забывается | 120 |
+| `chat.max_sessions` | Предел сессий в памяти; сверх — вытесняется давно молчащая | 2000 |
+| `chat.classifier_window_messages` | Сколько прошлых сообщений видит классификатор | 2 |
+| `chat.answer_window_messages` / `answer_window_chars` | Окно истории для отвечающей модели (сообщений / символов) | 10 / 4000 |
+| `chat.miss_registry_ttl_minutes` | Сколько после промаха принимается отметка `form_sent` | 1440 |
+| `chat.log_session_id` | Только для отладки: добавляет `session_id` в строку лога `chat_turn`. В профиле `prod` приложение с `true` не стартует | `false` |
+| `kb.content_dir` | Откуда читать базу знаний (относительно корня репозитория) | `content` |
+| `kb.max_entries` / `max_related` | Сколько записей и связанных возражений отдавать модели | 6 / 4 |
+| `kb.max_context_chars` | Предел контекста KB для модели (лишнее отбрасывается с конца) | 8000 |
+| `kb.lead_form_path` | Куда ведёт ссылка `#lead-form` из контента | `/lead.html` |
+| `ip.source` | Откуда брать IP для лимитов (см. ниже) | `direct` |
+| `ip.trusted_proxies` / `ip.proxy_header` | Доверенные прокси (адреса или сети) и заголовок с цепочкой адресов | `[]` / `X-Forwarded-For` |
+| `traces.dir` | Каталог журналов (относительно корня репозитория) | `data/traces` |
+| `traces.kb_miss_enabled` | Писать ли журнал вопросов без ответа | `true` |
+| `traces.retention_days` | Срок хранения журнала промахов, дней (использует скрипт чистки) | 30 |
+
+Режимы `ip.source`:
+
+- `direct` — адрес соединения (локально и при прямом доступе браузера к API).
+- `trusted_proxy` — за своим прокси (Caddy, S3): если соединение пришло от адреса из `ip.trusted_proxies`, берётся самый правый адрес из `ip.proxy_header`, который не является доверенным прокси; подставной заголовок от чужого адреса игнорируется.
+- `ru_proxy_hash` — зарезервировано (чат через RU-хостинг); в S1 не реализовано, бэкенд с ним не стартует.
+
+Срок хранения журнала промахов указан в политике ПД (30 дней). Меняете `traces.retention_days` — меняйте и текст политики.
+
 ## `deploy/sweb/lead_config.json` — обработчик формы
 
 Профили `dev` / `prod`, оба содержат все ключи:
@@ -75,7 +108,7 @@
 
 Для Qwen:
 
-- **flash** → `qwen-flash` — smoke и (позже) ассистент
+- **flash** → `qwen-flash` — smoke и чат-ассистент
 - **plus** → `qwen-plus` — тяжёлый разбор ТЗ/КП (S2+)
 
 Эндпоинт в S0: `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`
@@ -84,9 +117,37 @@
 
 ### Task YAML
 
-Пример `smoke_chat.yaml`: provider, model, temperature, retries, файл промпта в `src/llm/prompts/`.
+Пример `smoke_chat.yaml`: provider, model, temperature, retries, timeout_s, max_tokens, файл промпта в `src/llm/prompts/`; необязательный `response_format: text | json_object` (по умолчанию `text`).
 
-Модель выбирается **только** конфигом задачи, не хардкодом в коде маршрутов.
+| Ключ | По умолчанию | Смысл |
+|------|--------------|-------|
+| `retries` | 3 | Сколько всего HTTP-попыток на один шаг при временных ошибках (5xx, 429, обрыв, таймаут). Встроенные повторы OpenAI SDK отключены, поэтому попыток ровно `retries` |
+| `timeout_s` | 30 | Таймаут одного HTTP-запроса к провайдеру, секунды (> 0). Худший случай шага ≈ `retries × timeout_s` + паузы между попытками (1 с, 2 с …) |
+
+| Задача | Для чего | Настройки |
+|--------|----------|-----------|
+| `assistant_classify.yaml` | Классификатор чата (оффтоп / свой проект / вопрос по сайту, теги) | `qwen-flash`, `temperature: 0`, `max_tokens: 200`, `timeout_s: 30`, `json_object`, промпт `assistant_classify_v1.md` |
+| `assistant_answer.yaml` | Ответ по найденным записям KB | `qwen-flash`, `temperature: 0.3`, `max_tokens: 600`, `timeout_s: 30`, `json_object`, промпт `assistant_answer_v2.md` (v2: вопросы про VPN / обход блокировок всегда получают законный ответ из KB; v1 сохранён) |
+
+Модель выбирается **только** конфигом задачи, не хардкодом в коде маршрутов. Версия промпта = имя файла (`assistant_answer_v1`) — видна в логах и журнале промахов; новый текст промпта → новый файл `_v2` и правка task YAML.
+
+Перевод шага чата на OpenAI (резерв, когда владелец выберет модель):
+
+1. В `providers.yaml` раскомментировать блок `openai` и вписать id модели вместо `TODO(owner)`.
+2. В `assistant_classify.yaml` и/или `assistant_answer.yaml` поставить `provider: openai`, `model: <id>`.
+3. Положить `OPENAI_API_KEY` в `.env`, перезапустить бэкенд.
+
+Автоматического переключения при сбое провайдера нет: ошибка провайдера → ответ `provider_unavailable` («попробуйте позже»). Без ключа бэкенд стартует (в логе предупреждение `llm_task_not_ready`), но чат отвечает `provider_unavailable`.
+
+## Чистка журнала промахов
+
+```bash
+uv run --locked python scripts/maintenance/prune_traces.py                 # сухой прогон: список и количество
+uv run --locked python scripts/maintenance/prune_traces.py --apply         # удалить (только cron на сервере, S3)
+uv run --locked python scripts/maintenance/prune_traces.py --dir <путь> --retention-days 30
+```
+
+По умолчанию каталог и срок — из `config/app.yaml` (`traces.dir`, `traces.retention_days`). Удаляются только `kb_miss/ГГГГ-ММ-ДД.jsonl` старше срока (по дате в имени), другие файлы не трогаются.
 
 ## `config/pricing/` и `config/analogs/`
 
@@ -98,4 +159,4 @@
 
 ## Лимиты демо
 
-Счётчики EU-бэкенда — в памяти процесса; после рестарта сбрасываются (ожидаемо для MVP). Счётчики формы заявки — файлы в `state_dir`, сбрасываются раз в сутки (UTC).
+Счётчики EU-бэкенда — в памяти процесса (ключ — хеш IP с солью дня, IP не сохраняется), сбрасываются в полночь по `limits.day_timezone` и после рестарта (ожидаемо для MVP). Счётчики формы заявки — файлы в `state_dir`, сбрасываются раз в сутки (UTC).

@@ -4,13 +4,14 @@ Status: REFINED in stage 1 (Planner 2026-10-31) · was REFINED in stage 0 · pat
 
 Changelog:
 - S0: Qwen **flash** + **plus** registered; model choice **only via task YAML** / `providers.yaml` (never hardcoded in app logic). Live smoke ≥1 Qwen.
+- S1 fix (BugFixer 2026-11-01, F1/F3 of `reports/test_stage_1.md`): task YAML key `timeout_s` (per-request timeout, default 30 s, must be > 0); SDK-internal retries off (`max_retries=0`) so one step makes at most `retries` HTTP calls; `assistant_answer` → prompt `assistant_answer_v2.md` (VPN / bypass questions always answered with the lawful reply); v1 kept.
 - **S1**: multi-message call (system + history window + current) with optional JSON-object output; one repair attempt on schema failure owned by the caller (`assistant`); task YAMLs `assistant_classify` + `assistant_answer` with versioned prompts; prompt version exposed for logs; optional `openai` provider entry (model id from the owner).
 
 ## Purpose
 One entry point for every model call and web search; provider switch by config only.
 
 ## Input
-- Task name → task YAML (provider, model, temperature, retries, max_tokens, prompt file + version, `response_format: text|json_object`).
+- Task name → task YAML (provider, model, temperature, retries, `timeout_s` (per HTTP request, default 30), max_tokens, prompt file + version, `response_format: text|json_object`).
 - Messages (already redacted by guard): `[{role: system|user|assistant, content}]`; the client prepends the task system prompt.
 
 ## Output
@@ -18,13 +19,13 @@ One entry point for every model call and web search; provider switch by config o
 - Search hits `{title, url, snippet}` when enabled (not used in S1).
 
 ## Errors
-Missing key of selected provider → fail at engine create (`ValueError`, no silent fallback). Transient → `retries` then typed `LlmUnavailable` (mapped by api to `provider_unavailable`). Logs: sizes, tokens, latency, task, model, prompt version — never message bodies.
+Missing key of selected provider → fail at engine create (`ValueError`, no silent fallback). Transient (5xx, 429, connection, timeout after `timeout_s`) → `retries` attempts in total (SDK retries disabled) then typed `LlmUnavailable` (mapped by api to `provider_unavailable`). Logs: sizes, tokens, latency, task, model, prompt version — never message bodies.
 
 ## Tasks (S1)
 | Task YAML | Prompt | Output | Start model |
 |---|---|---|---|
 | `config/llm/assistant_classify.yaml` | `src/llm/prompts/assistant_classify_v1.md` | `json_object` (schema → `assistant.md`) | `qwen` flash (low temperature, small max_tokens) |
-| `config/llm/assistant_answer.yaml` | `src/llm/prompts/assistant_answer_v1.md` | `json_object` | `qwen` flash |
+| `config/llm/assistant_answer.yaml` | `src/llm/prompts/assistant_answer_v2.md` (v1 kept) | `json_object` | `qwen` flash |
 Switching a step to OpenAI = add `openai` to `providers.yaml` (base_url, model id, `OPENAI_API_KEY`) and edit the task YAML; no code change. Model comparison / token optimisation → later eval stage.
 
 ## Success check

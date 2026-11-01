@@ -155,6 +155,14 @@ No new dependencies (stdlib + installed fastapi / pydantic / openai / pyyaml). N
 - Content status (2026-11-01): owner filled `legal-contract`, `legal-nda`, `legal-ip-rights`, `process-*`; TODO-only exclusion currently applies at least to `support-warranty`. Tests never rely on real content for TODO exclusion (own fixture). Owner nits seen while fixing scenarios: `pricing-cost` has a Latin «G» in «Gо опыту»; `legal-ip-rights` uses «я» instead of «мы».
 - S3: Dockerfile must include `tzdata` (zoneinfo) and run uvicorn with `--no-access-log`, single worker; Caddy log format without client IP; prune cron.
 
+**Owner tickets after HITL (2026-11-01, S1 closed with these open):**
+
+- **T-S1-02 → S3 (or earlier, `lead_form`): visible validation on the lead form.** Today the form silently does nothing when the phone is missing. Needs field placeholders/hints (what to enter, which field is required) and visible inline errors for each `lead_form.md` error code, with and without JS; copy in `content/site/lead_form.md`.
+- **T-S1-03 → S2/S3 (`assistant` + widget): contact reminder on redaction.** When the user's message contained PD (any `[*_REDACTED]` after guard), the reply also reminds that contacts go via the lead form (`/lead.html`) — deterministic template appended by code, not by the LLM; no extra LLM call.
+- **T-S1-04 → next content/KB pass: separate the two "assistant" cases.** The bot mixes the on-site FAQ/KB assistant (this site's chat) with the catalog/price assistant case. Clarify in `content/cases/` + FAQ wording and tags (distinct case slugs, names, "what it is / what it is not"), check classifier `case` and retrieval; add a live scenario pair that must not be confused.
+- **T-S1-05 → eval stage: eval set not copied from the KB.** Build questions that paraphrase rather than repeat FAQ wording (real-style phrasings, typos, mixed topics); add a grounding check (answer faithful to the used KB entries, no off-text claims) — observed: answers sometimes go beyond the KB text while staying on topic.
+- **T-S1-06 → eval/optimisation stage: latency traces.** Some answers take very long. Add metadata-only per-step timing (classify / retrieve / answer / repair / retries, tokens, provider latency) behind a debug trace flag, to find where it hangs; compare models (Qwen / OpenAI) on latency and quality.
+
 ## 11. Owner answers to Phase A (2026-11-01)
 
 1. `site` flag at file + entry level (FAQ default `true`, objections `false`) — ✅; provocative entries marked `site: false`.
