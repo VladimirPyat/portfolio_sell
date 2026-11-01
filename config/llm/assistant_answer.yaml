@@ -1,0 +1,11 @@
+# Chat assistant step 2: grounded answer from KB context (assistant.md §Answerer).
+# Switch provider/model here only (reserve: openai in providers.yaml); no automatic failover.
+task: assistant_answer
+provider: qwen
+model: qwen-flash
+temperature: 0.3
+retries: 3
+timeout_s: 30
+max_tokens: 600
+response_format: json_object
+prompt: assistant_answer_v2.md

@@ -1,0 +1,11 @@
+# Chat assistant step 1: intent / kind / tags / case (assistant.md §Classifier).
+# Switch provider/model here only (reserve: openai in providers.yaml); no automatic failover.
+task: assistant_classify
+provider: qwen
+model: qwen-flash
+temperature: 0
+retries: 3
+timeout_s: 30
+max_tokens: 200
+response_format: json_object
+prompt: assistant_classify_v1.md

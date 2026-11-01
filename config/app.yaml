@@ -1,5 +1,9 @@
 # Backend tunables per mode (D-028). Mode = APP_ENV (dev | prod) from env; secrets stay in .env.
 # prod: site_origin is required (landing origin, e.g. https://agents-lab.ru); CORS = [site_origin].
+# estimate_limit_per_day: 0 = unlimited (S2 hook); chat_limit_per_day must be >= 1.
+# Relative paths (kb.content_dir, traces.dir) resolve against the repo root.
+# ip.source: direct | trusted_proxy | ru_proxy_hash (reserved, rejected in S1).
+# chat.log_session_id: debug only (adds session_id to the chat_turn log line); must be false in prod.
 
 dev:
   log_level: INFO
@@ -8,6 +12,32 @@ dev:
   cors_origins:
     - "*"
   site_origin: ""
+  limits:
+    day_timezone: Europe/Moscow
+  chat:
+    max_message_chars: 1000
+    history_max_messages: 40
+    session_ttl_minutes: 120
+    max_sessions: 2000
+    classifier_window_messages: 2
+    answer_window_messages: 10
+    answer_window_chars: 4000
+    miss_registry_ttl_minutes: 1440
+    log_session_id: false
+  kb:
+    content_dir: content
+    max_entries: 6
+    max_related: 4
+    max_context_chars: 8000
+    lead_form_path: /lead.html
+  ip:
+    source: direct
+    trusted_proxies: []
+    proxy_header: X-Forwarded-For
+  traces:
+    dir: data/traces
+    kb_miss_enabled: true
+    retention_days: 30
 
 prod:
   log_level: INFO
@@ -15,3 +45,29 @@ prod:
   estimate_limit_per_day: 1
   cors_origins: []
   site_origin: ""
+  limits:
+    day_timezone: Europe/Moscow
+  chat:
+    max_message_chars: 1000
+    history_max_messages: 40
+    session_ttl_minutes: 120
+    max_sessions: 2000
+    classifier_window_messages: 2
+    answer_window_messages: 10
+    answer_window_chars: 4000
+    miss_registry_ttl_minutes: 1440
+    log_session_id: false
+  kb:
+    content_dir: content
+    max_entries: 6
+    max_related: 4
+    max_context_chars: 8000
+    lead_form_path: /lead.html
+  ip:
+    source: direct
+    trusted_proxies: []
+    proxy_header: X-Forwarded-For
+  traces:
+    dir: data/traces
+    kb_miss_enabled: true
+    retention_days: 30

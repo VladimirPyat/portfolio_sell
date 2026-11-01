@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from core.yaml_load import load_yaml
@@ -29,16 +31,116 @@ def _optional_env_file() -> str | None:
     return None
 
 
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class LimitsConfig(_Section):
+    """Граница суток для соли IP-хеша и дневных счётчиков."""
+
+    day_timezone: str = "Europe/Moscow"
+
+    @field_validator("day_timezone")
+    @classmethod
+    def _tz_resolvable(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"limits.day_timezone: unknown timezone {value!r}") from exc
+        return value
+
+
+class ChatConfig(_Section):
+    """Размеры сообщения, сессии и окон истории для LLM."""
+
+    max_message_chars: int = Field(default=1000, ge=1)
+    history_max_messages: int = Field(default=40, ge=1)
+    session_ttl_minutes: int = Field(default=120, ge=1)
+    max_sessions: int = Field(default=2000, ge=1)
+    classifier_window_messages: int = Field(default=2, ge=1)
+    answer_window_messages: int = Field(default=10, ge=1)
+    answer_window_chars: int = Field(default=4000, ge=1)
+    miss_registry_ttl_minutes: int = Field(default=1440, ge=1)
+    # Debug only: session_id in the `chat_turn` log lets a miss record be joined to other turns
+    # by time (D-004); rejected in prod.
+    log_session_id: bool = False
+
+
+class KbConfig(_Section):
+    """База знаний из `content/`."""
+
+    content_dir: str = "content"
+    max_entries: int = Field(default=6, ge=1)
+    max_related: int = Field(default=4, ge=1)
+    max_context_chars: int = Field(default=8000, ge=1)
+    lead_form_path: str = "/lead.html"
+
+    @field_validator("lead_form_path")
+    @classmethod
+    def _root_absolute(cls, value: str) -> str:
+        if not value.startswith("/") or value.startswith("//"):
+            raise ValueError("kb.lead_form_path must be a root-absolute site path")
+        return value
+
+
+IpSource = Literal["direct", "trusted_proxy", "ru_proxy_hash"]
+
+
+class IpConfig(_Section):
+    """Источник клиентского IP (только для дневных лимитов в памяти)."""
+
+    source: IpSource = "direct"
+    trusted_proxies: list[str] = Field(default_factory=list)
+    proxy_header: str = "X-Forwarded-For"
+
+    @field_validator("source")
+    @classmethod
+    def _not_reserved(cls, value: str) -> str:
+        if value == "ru_proxy_hash":
+            raise ValueError("ip.source 'ru_proxy_hash' is reserved, not implemented in S1")
+        return value
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _valid_networks(cls, value: list[str]) -> list[str]:
+        for item in value:
+            try:
+                ipaddress.ip_network(item, strict=False)
+            except ValueError as exc:
+                raise ValueError(f"ip.trusted_proxies: invalid address {item!r}") from exc
+        return value
+
+    @field_validator("proxy_header")
+    @classmethod
+    def _header_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("ip.proxy_header must not be blank")
+        return value.strip()
+
+
+class TracesConfig(_Section):
+    """Журнал KB-промахов (единственное место с текстом пользователя, D-004)."""
+
+    dir: str = "data/traces"
+    kb_miss_enabled: bool = True
+    retention_days: int = Field(default=30, ge=1)
+
+
 class AppProfile(BaseModel):
     """Профиль режима из `config/app.yaml` (`dev` / `prod`)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     log_level: str
-    chat_limit_per_day: int
-    estimate_limit_per_day: int
+    chat_limit_per_day: int = Field(ge=1)
+    estimate_limit_per_day: int = Field(ge=0)
     cors_origins: list[str]
     site_origin: str
+    limits: LimitsConfig = Field(default_factory=LimitsConfig)
+    chat: ChatConfig = Field(default_factory=ChatConfig)
+    kb: KbConfig = Field(default_factory=KbConfig)
+    ip: IpConfig = Field(default_factory=IpConfig)
+    traces: TracesConfig = Field(default_factory=TracesConfig)
 
 
 class AppConfigError(RuntimeError):
@@ -58,6 +160,11 @@ def load_app_profile(config_dir: Path, app_env: str) -> AppProfile:
     if app_env == PROD_ENV and not profile.site_origin.strip():
         raise AppConfigError(
             f"APP_ENV=prod requires a non-empty site_origin in {path} (profile '{PROD_ENV}')"
+        )
+    if app_env == PROD_ENV and profile.chat.log_session_id:
+        raise AppConfigError(
+            f"chat.log_session_id must be false in profile '{PROD_ENV}' of {path} "
+            "(debug only, D-004)"
         )
     return profile
 
@@ -113,6 +220,25 @@ class Settings(BaseSettings):
     @property
     def estimate_limit_per_day(self) -> int:
         return self._profile.estimate_limit_per_day
+
+    @property
+    def day_timezone(self) -> ZoneInfo:
+        """Часовой пояс суточной границы лимитов и файлов KB-промахов."""
+        return ZoneInfo(self._profile.limits.day_timezone)
+
+    @property
+    def kb_content_dir(self) -> Path:
+        """`kb.content_dir`, относительный путь — от корня репозитория."""
+        return self._resolve(self._profile.kb.content_dir)
+
+    @property
+    def traces_dir(self) -> Path:
+        """`traces.dir`, относительный путь — от корня репозитория."""
+        return self._resolve(self._profile.traces.dir)
+
+    def _resolve(self, value: str) -> Path:
+        path = Path(value)
+        return path if path.is_absolute() else self.repo_root / path
 
     @property
     def cors_origins(self) -> list[str]:

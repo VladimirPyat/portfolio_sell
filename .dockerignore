@@ -43,6 +43,11 @@ docs/
 
 # secrets
 .env
+**/.env
+
+# runtime data (KB-miss traces with redacted user text, scratch)
+data/traces/
+data/tmp/
 
 _data
 _out

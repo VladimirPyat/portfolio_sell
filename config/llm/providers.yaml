@@ -8,3 +8,9 @@ providers:
     models:
       flash: "qwen-flash"
       plus: "qwen-plus"
+  # reserve: uncomment + set model id, then switch task YAML provider
+  # openai:
+  #   base_url: "https://api.openai.com/v1"
+  #   default_model: "TODO(owner)"
+  #   api_key_env: "OPENAI_API_KEY"
+  #   models: {}

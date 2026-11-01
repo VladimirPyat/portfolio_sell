@@ -4,5 +4,6 @@ provider: qwen
 model: qwen-flash
 temperature: 0.2
 retries: 3
+timeout_s: 30
 max_tokens: 256
 prompt: smoke_chat_v1.md

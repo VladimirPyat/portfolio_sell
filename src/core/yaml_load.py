@@ -17,3 +17,14 @@ def load_yaml(path: Path) -> Any:
     if data is None:
         raise ValueError(f"YAML empty: {path}")
     return data
+
+
+def load_yaml_text(text: str, source: str) -> Any:
+    """Parse a YAML fragment (e.g. markdown front matter); `source` names it in errors."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"YAML invalid: {source}: {exc}") from None
+    if data is None:
+        raise ValueError(f"YAML empty: {source}")
+    return data

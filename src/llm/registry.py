@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
 from core.yaml_load import load_yaml
+
+ResponseFormat = Literal["text", "json_object"]
+_RESPONSE_FORMATS: tuple[str, ...] = ("text", "json_object")
+DEFAULT_TIMEOUT_S = 30.0
 
 
 @dataclass(frozen=True)
@@ -27,6 +31,13 @@ class TaskConfig:
     retries: int
     max_tokens: int
     prompt_file: str
+    response_format: ResponseFormat = "text"
+    timeout_s: float = DEFAULT_TIMEOUT_S
+
+    @property
+    def prompt_version(self) -> str:
+        """Prompt file stem, e.g. `assistant_classify_v1`."""
+        return Path(self.prompt_file).stem
 
 
 def load_providers(config_dir: Path) -> dict[str, ProviderConfig]:
@@ -48,6 +59,12 @@ def load_providers(config_dir: Path) -> dict[str, ProviderConfig]:
 def load_task(config_dir: Path, task_name: str) -> TaskConfig:
     path = config_dir / "llm" / f"{task_name}.yaml"
     raw = load_yaml(path)
+    response_format = str(raw.get("response_format", "text"))
+    if response_format not in _RESPONSE_FORMATS:
+        raise ValueError(f"{path}: response_format must be one of {_RESPONSE_FORMATS}")
+    timeout_s = float(raw.get("timeout_s", DEFAULT_TIMEOUT_S))
+    if timeout_s <= 0:
+        raise ValueError(f"{path}: timeout_s must be > 0")
     return TaskConfig(
         task=str(raw.get("task") or task_name),
         provider=str(raw["provider"]),
@@ -56,6 +73,8 @@ def load_task(config_dir: Path, task_name: str) -> TaskConfig:
         retries=int(raw.get("retries", 3)),
         max_tokens=int(raw.get("max_tokens", 512)),
         prompt_file=str(raw["prompt"]),
+        response_format=cast(ResponseFormat, response_format),
+        timeout_s=timeout_s,
     )
 
 
