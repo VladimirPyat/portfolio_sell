@@ -1,6 +1,6 @@
 # System design
 
-Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
+Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Planner notes 2026-10-31 (stage 1): kb / assistant / api chat / guard limits / core config sections / widget refined — details in `plans/stage_1.md` and contracts `kb.md`, `assistant.md`, `http_api.md`, `guard.md`, `content.md`, `llm_layer.md`; D-004 / D-012 / D-029 folded into masterplan v1.4 (KB-miss log 30 d, in-memory sessions, disclosure). Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
 
 ## Data flow
 
@@ -20,7 +20,9 @@ flowchart LR
   F -- same-origin POST, PD --> LF
   LF -- SMTP 465 --> YM[(Yandex Mail, RU<br/>owner mailbox)]
   LF <--> SP
-  W -- redacted text, HTTPS, CORS --> A[api<br/>EU server, Caddy]
+  W -- redacted text + session_id, HTTPS, CORS --> A[api<br/>EU server, Caddy]
+  F -. after ok: form_sent(miss_id), no PD .-> A
+  AS --> TR[(data/traces/kb_miss<br/>redacted miss question, 30 d)]
   A --> G[guard<br/>redact again, caps, IP-hash limits]
   G --> AS[assistant] --> KB[kb<br/>content/]
   G --> E[estimator<br/>modes] --> P[pricing] --> PR[proposal<br/>html_blank / plain_text]
@@ -31,7 +33,7 @@ flowchart LR
   PAR[parser S4<br/>~15 min schedule] -. brief mode .-> G
 ```
 
-PD boundary (D-022): names/phones/emails/messenger handles exist only in the lead form, the `lead_form` handler on RU hosting (in memory per request; on disk only as a spooled lead awaiting retry), and the owner's Yandex mailbox. The EU backend never receives PD: the widget and `guard` redact chat/ТЗ text; the backend stores no raw user text, logs metadata only, keeps IP only as a daily-salted hash in memory. `lead_form` keeps IP only as a daily-salted hash in its state dir (salt rotated daily, old counters deleted). The analog base never leaves the backend except as numeric bands.
+PD boundary (D-022): names/phones/emails/messenger handles exist only in the lead form, the `lead_form` handler on RU hosting (in memory per request; on disk only as a spooled lead awaiting retry), and the owner's Yandex mailbox. The EU backend never receives PD: the widget and `guard` redact chat/ТЗ text; the backend stores no raw (pre-guard) user text and logs metadata only — the single exception (D-004 v1.4) is the **redacted** question of a KB miss in `data/traces/kb_miss/` (30 d; no session id or other linkable id beyond `miss_id`); in-memory sessions hold redacted turns (TTL 2 h). Regex masking misses names / addresses → disclosed in policy + widget (D-029), never overclaimed. IP: browser → EU API directly (option A); only a daily-salted hash in memory; uvicorn access log off, own access log without IP; no IP / hash in any log. `lead_form` keeps IP only as a daily-salted hash in its state dir (salt rotated daily, old counters deleted). The analog base never leaves the backend except as numeric bands.
 
 Content sync (D-018): `content/` is the single source. Landing pages are generated or hand-synced from it; KB loads it at process start. No public-site scrape in MVP.
 
@@ -44,7 +46,9 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Inputs: env (`.env.example` names only), `config/`.
 - Outputs: typed settings.
 - Success: missing required setting → fail fast.
-- Open: log retention (S3).
+- S0.3 done: `config/app.yaml` dev/prod profile loader + `AppConfigError`; env-based CORS/limits/log removed.
+- S1 adds profile sections (`plans/stage_1.md` §6): `limits.day_timezone`; `chat.*` (max_message_chars 1000, history_max_messages 40, session_ttl_minutes 120, max_sessions, classifier/answer windows, miss_registry_ttl_minutes); `kb.*` (content_dir, max_entries, max_related, max_context_chars, lead_form_path); `ip.*` (source direct|trusted_proxy|ru_proxy_hash-reserved, trusted_proxies, proxy_header); `traces.*` (dir, kb_miss_enabled, retention_days 30). `estimate_limit_per_day: 0` = unlimited.
+- Open: none for S1 (trace retention = config + `scripts/maintenance/prune_traces.py`; server cron in S3).
 
 ### llm
 - Purpose: transport + task configs per `llm-wrapper-design`; provider registry; tasks (assistant, classify+tag, analyse, architect, effort, judge, tag_analogs); versioned prompts; search adapter (Serper + native).
@@ -52,7 +56,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Outputs: text or structured object; search `{title, url, snippet}`.
 - Success: live smoke per provider; schema-validated structured output; retries on transient errors.
 - S0 model intent: task YAML selects `qwen-flash` (smoke + assistant) or `qwen-plus` (TZ/КП later); ids verified at implement time.
-- Open: native search per provider (optional S0 spike); exact model id strings; second-provider live smoke when keys exist.
+- S1 (→ `contracts/llm_layer.md`): multi-message call + `json_object` output; tasks `assistant_classify`, `assistant_answer` (start: qwen flash; OpenAI by YAML once the owner names the model id); prompt version in `LlmResponse` for logs.
+- Open: native search per provider; exact model id strings; second-provider live smoke when keys exist.
 
 ### guard
 - Purpose: same redaction as the widget; length caps; per-IP-hash daily counters (chat 20, estimate 1).
@@ -60,7 +65,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Outputs: `{text_redacted, redactions[]}` or reject code.
 - Success: shared `tests/fixtures/pd_vectors.json` pass in Python and in the widget check (S0/S1).
 - S0 PD types: PHONE, EMAIL, TELEGRAM/@username, NUMERIC_ID (long digit runs).
-- Open: in-memory counters reset on restart (accepted for MVP).
+- S1 (→ `contracts/guard.md`): size cap from config; key = sha256(daily salt ‖ IP), salt + counters in memory, rotated at local midnight (`Europe/Moscow`); `check_and_count(ip, op)`; estimate hook `0 = unlimited`. IP resolved in `api` by `ip.source` (direct / trusted_proxy; `ru_proxy_hash` reserved). Never logs IP, hash, or salt.
+- Open: in-memory counters reset on restart (accepted for MVP); widget parity stays HITL.
 
 ### content
 - Purpose: business-oriented case cards and FAQ in markdown; SSOT for landing and KB (D-008, D-018).
@@ -80,7 +86,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - S0.3 probe: tech domain `*.swtest.ru`, `noindex`, placeholder legal texts marked as draft.
 - Success: site_check (form posts same-origin, no secrets, consent unchecked); HITL.
 - Repo: `ai_landing/` is **tracked** in this repo (D-001 amended); `site_check` is the secret guard.
-- Open: owner legal/consent/PD requisites before the real domain; how widget JS picks the API base URL per mode (dev `http://127.0.0.1:8080`, prod `https://api.<domain>`) — Planner.
+- S1 widget: API base from `ai_landing/js/config.js` (dev default `http://127.0.0.1:8080`; prod value written by the bundle script flag); `POST /chat` with `session_id` kept in sessionStorage; reply rendered as text with only `[text](/path|https://…)` anchors; `action = feedback_form` → stores `{miss_id, session_id, question}` in sessionStorage and opens `/lead.html` in the same tab; `action = estimator` → highlights the «Оценить ТЗ» button; «Оценить ТЗ» is client-side only (neutral stub text from `content/site/widget.md`, no backend call); `limit_chat` / errors → lead-form CTA + contacts. `lead_form.js`: prefill `message` (editable) from the pending miss; after `ok` → `POST /chat/miss/{miss_id}/form_sent {session_id}` (no form values), then clear the key; API failure ignored.
+- Open: owner legal/consent/PD requisites before the real domain; widget on every page vs index only (S1 question); `faq.html` regeneration from content (`site: true`) timing.
 
 ### lead_form (RU hosting handler, `deploy/sweb/`)
 - Purpose: accept the lead form POST, validate, filter spam, deliver the lead to the owner mailbox via SMTP; on SMTP failure spool and retry. D-022…D-026.
@@ -97,16 +104,19 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - REFINED in S0.3 (Planner): `POST /lead` (rewrite → `lead.cgi`); lead ID `YYMMDD-XXXXX`; phone → `+<digits>`; package `deploy/sweb/lead_handler/` with CLI `serve|flush|selftest`; local dev server serves `ai_landing/` + `/lead` on one origin; upload = bundle from `scripts/deploy/build_sweb_bundle.sh` via panel or SFTP. Details → `contracts/lead_form.md` § Fixed in S0.3.
 - Open: probe results (owner).
 
-### kb
-- Purpose: load `content/` at start; select sections for a question (keywords/categories; vectors only if needed later).
-- Outputs: context block + source ids.
-- Success: eval questions retrieve expected source.
+### kb (S1 → `contracts/kb.md`)
+- Purpose: load `content/` at start (FAQ, objections, cases by `##` section, site about/contacts); strip HTML comments + `TODO(owner)` (TODO-only entries excluded); `site` flag kept for landing only; `#lead-form` alias → `/lead.html`; tag vocabulary for the classifier.
+- Retrieval (no vectors): score = tag overlap + case + topic + keyword stems; top `max_entries` + related objections (both directions via `related`); `kind=objection` boosts objections; context ≤ `max_context_chars`; returns ids + link allow-list.
+- Outputs: `{entries[], ids[], links[], context_text}`; load report (counts only).
+- Success: unit tests on fixture tree; real `content/` loads.
 
-### assistant
-- Purpose: answer about cases and ordering AI development from KB only; unknown → owner contacts; never asks for contacts; refuses prompts/internal data.
-- Inputs: redacted dialog (last N turns).
-- Outputs: `{reply, fallback: bool, sources[]}`.
-- Success: owner-approved eval set (S1).
+### assistant (S1 → `contracts/assistant.md`)
+- Purpose: answer about the site, cases, and ordering AI development from KB only; route off-topic / provocations to refusal templates, own projects to the estimator button, KB misses to the lead form; never asks for contacts; never reveals prompt/config/internal data; never recommends blocking-bypass means.
+- Pipeline: session (server-side, in-memory, TTL 2 h, ≤ 40 messages) → classify (`assistant_classify`: intent off_topic|site_kb|own_project, kind faq|objection, tags, case, off_topic_reason) → route → answer (`assistant_answer`, only for site_kb with non-empty retrieval: `{answered, reply, used_ids, miss_tag}`) → code post-checks (ids, URLs) → miss handling (template + `miss_id` + JSONL record).
+- Inputs: redacted message + session id. Outputs: `{reply, intent, kind?, action, miss_id?, session_id}`.
+- Templates: `content/site/assistant.md` (off_topic, provocation, own_project, kb_miss, tech_detail_miss, site_map).
+- Logs: per-turn metadata (no text); KB-miss JSONL `data/traces/kb_miss/YYYY-MM-DD.jsonl` (redacted question, labels, models, prompt versions, tokens; no IP, no session id) + `form_sent` marker; retention 30 d via prune script. Disclosure (D-029): widget pre-send note + `/policy.html` «Чат-помощник» section.
+- Success: offline routes with mocked LLM; live scenario set (`plans/stage_1.md` §7). Extended eval later.
 
 ### analogs
 - Purpose: **no vector search (D-017)**. Dev build from `docs/output.csv`: classify into main category, LLM-assign tags from a frozen vocabulary, clean bid ranges, store `{id, category, tags[], budget_*, days_*, responses}` — **no description in runtime index** (or never sent to prompts). Runtime: intersect category, then score by tag overlap → aggregate band.
@@ -147,7 +157,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Purpose: FastAPI: chat, estimate (SSE then КП for site mode), health. CORS by `APP_ENV` (D-028): dev open (local only); prod = `site_origin` only (RU hosting domain; tech domain during S0.3). No lead route, no Bitrix hook (D-023, D-024).
 - Estimate request: optional fields `clarification_policy`, `output_format` (omit → config defaults: site `ask_now` + `html_blank`). Not a single preset-only enum. Clarification rounds governed by server config (`max_clarification_rounds`), not a client-chosen unlimited loop.
 - S0: `health` only.
-- Success: TestClient for limits, redaction, rejection (from S1+); S2 covers flag overrides, defaults, round-cap → КП.
+- S1 (→ `contracts/http_api.md`): `POST /chat {message, session_id?}` → `{reply, intent, kind?, action, miss_id?, chat_left, session_id}`; errors `empty` 400, `invalid` 400, `too_long` 413, `limit_chat` 429, `provider_unavailable` 503, `internal` 500; `POST /chat/miss/{miss_id}/form_sent {session_id}` → 200 / 404; CORS methods GET/POST/OPTIONS; client IP via `ip.source`; uvicorn `--no-access-log` + own metadata access middleware; single worker.
+- Success: TestClient for limits, redaction, routes, errors, CORS, no text/IP in logs (S1); S2 covers flag overrides, defaults, round-cap → КП.
 
 ### notify (deferred, D-024)
 - Purpose: optional «новая заявка #ID» messenger ping, ID only. The lead email itself is the MVP notification.

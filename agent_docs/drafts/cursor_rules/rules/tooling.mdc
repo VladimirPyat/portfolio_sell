@@ -1,0 +1,104 @@
+---
+description: Project tooling SSOT — uv, run/test/lint commands, scripts/dev wrappers, permissions for network steps
+alwaysApply: true
+---
+
+# PROJECT TOOLING (SSOT)
+
+**Role:** All agents when installing packages, downloading models/assets, or running lint/test/dev commands.
+
+**Context:** Drafted by @Architect (`/arch-bootstrap`) from masterplan v1.1; updated v1.3 (lead handler on RU hosting), v1.4 (API without uvicorn access log); @Planner may add rows for a stage after user ✅. Policy → `invariants.mdc` § EXTERNAL ACQUISITION; how to run commands → `command-execution.mdc`; folders → `paths-access.mdc`.
+
+**Instruction:**
+1. Do not change lockfiles, install packages, download models/weights, or pull large assets unless the approved plan/instructions say so **or** the user explicitly approves.
+2. When approved, use **only** the commands in the tables below (or a command the user/Planner spelled out).
+3. If a missing dependency/model blocks progress → notify the user / `BLOCKED.md`; do not improvise alternate managers or silent downloads.
+4. Prefer `scripts/dev/*` wrappers over raw commands: they source `env.sh` and are safe to auto-run (no DB writes, downloads, or deletes).
+5. Network: the Cursor sandbox blocks outbound traffic except package indexes, and even those may fail. Steps that need the network (installs, live LLM tests, eval runs) are batched into one command and run with an escalation request — installs: `required_permissions: ["all"]`; live LLM / Serper: try `full_network` first, fall back to `all`, record which one works here. The user may always run the same command in his own terminal.
+6. Anything that sends real email or touches the hosting (live-mail smoke, upload, SSH probe) is run **by the owner** in his own terminal / hosting panel; agents prepare the command and never handle the credentials.
+
+## Python
+
+| Setting | Value |
+|---|---|
+| Manager | `uv` |
+| Manifest | `pyproject.toml` + `uv.lock` (tracked) |
+| Layout | runtime packages in `src/` (`core`, `llm`, `guard`, `kb`, `assistant`, `analogs`, `estimator`, `pricing`, `proposal`, `api`, `notify` — top-level imports, `src` on `PYTHONPATH`); `dev/` via `python -m dev.<pkg>` from repo root; lead handler in `deploy/sweb/` (stdlib only, no `src` imports) |
+| Add dependency (needs approval) | `uv add <package>` / `uv add --dev <package>` |
+| Run tool/script | `uv run --locked <cmd>` |
+| Forbidden | `pip install`, `poetry add`, bare `python -m pip`, `uv pip install`, `uv lock --upgrade` without approval |
+
+| Purpose | Command |
+|---|---|
+| Project env (once per shell) | `source scripts/dev/env.sh` — `TMPDIR` and tool caches under `.cache/` |
+| Sync deps | `uv sync --locked` (never re-locks; fails if `uv.lock` is stale → ask the user) |
+| Tests (offline, default) | `scripts/dev/test.sh` or `uv run --locked pytest tests/ -q -m "not live and not live_mail"` |
+| Live LLM tests | `scripts/dev/test_live.sh` or `uv run --locked pytest tests/live -q -m live` |
+| Live-mail smoke (owner only, sends one real email) | `uv run --locked pytest tests/live -q -m live_mail` (exact form fixed by S0.3 instructions; never part of `test_live.sh` / `check.sh`) |
+| Lint | `scripts/dev/lint.sh` or `uv run --locked ruff check src/ dev/ tests/ deploy/sweb/` |
+| Type check | `scripts/dev/typecheck.sh` or `uv run --locked mypy src/ dev/ deploy/sweb/` |
+| Security | `uv run --locked bandit -r src/ dev/ deploy/sweb/ -ll` |
+| All offline gates | `scripts/dev/check.sh` |
+| App (API) | `scripts/dev/run.sh` or `uv run --locked uvicorn api.main:app --app-dir src --host 127.0.0.1 --port 8080 --no-access-log` (single worker; access log = own metadata-only middleware, no client IP — D-025) |
+| Analogs index build | `uv run --locked python -m dev.analogs_build …` (exact flags per S2 instructions) |
+| Eval | `uv run --locked python -m dev.eval …` (live steps → item 5) |
+| Landing site check | `uv run --locked python -m dev.site_check` |
+
+`pyproject.toml` keeps caches inside the project: `[tool.pytest.ini_options] cache_dir = ".cache/pytest"`, `[tool.ruff] cache-dir = ".cache/ruff"`, `[tool.mypy] cache_dir = ".cache/mypy"`. Pytest markers `live` and `live_mail` are registered and deselected by default.
+
+Wrappers (create in S0): `scripts/dev/env.sh`, `test.sh`, `test_live.sh`, `lint.sh`, `typecheck.sh`, `check.sh`, `run.sh`. Wrappers never write the DB, download, delete, or send email.
+
+## Landing (static)
+
+| Setting | Value |
+|---|---|
+| Stack | plain HTML + CSS + vanilla JS (ES modules); no Node/npm/bundler |
+| Location | `ai_landing/` (tracked in this repo since v1.3) |
+| Content source | `content/` (tracked) |
+| Hosting | RU shared hosting sweb.ru (free tariff), `public_html/`; RU VPS if the S0.3 probe fails |
+| Check | `uv run --locked python -m dev.site_check` |
+| Needs explicit user ✅ | any JS/CSS framework, CDN links, external web fonts, captcha/form scripts, playwright |
+
+## Lead handler (RU hosting)
+
+| Setting | Value |
+|---|---|
+| Stack | Python ≥ 3.11, **stdlib only** (WSGI app + CGI entry); nothing installed on the hosting |
+| Location | `deploy/sweb/` (code + `.htaccess` / env-file templates; no secrets) |
+| Config | tracked `deploy/sweb/lead_config.json` (`dev` / `prod` profiles, stdlib `json`) |
+| Env | `deploy/sweb/.env` (template `deploy/sweb/.env.example`): `APP_ENV` + `LEAD_SMTP_*` / `LEAD_MAIL_TO`; on hosting `<app dir>/.env`, chmod 600; optional `LEAD_<CONFIG_KEY>` overrides on hosting |
+| State | config `state_dir` (local `deploy/sweb/state/`, ignored; hosting `<app dir>/state/`, outside webroot): spool, IP-hash counters, metadata log |
+| Deploy | owner uploads via hosting panel / SFTP (exact steps in `manuals/deploy.md`); agents never hold hosting credentials |
+
+## КП templates (Jinja2)
+
+| Setting | Value |
+|---|---|
+| Stack | Jinja2 HTML + print CSS (browser → PDF) |
+| Location | `src/proposal/templates/` |
+
+## LLM providers
+
+| Setting | Value |
+|---|---|
+| Config | `config/llm/` — provider registry (base_url, default model, key env var) + per-task configs |
+| Keys (env only) | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `QWEN_API_KEY`, `DEEPSEEK_API_KEY`, `YANDEX_API_KEY` / `NVIDIA_API_KEY` as used; `SERPER_API_KEY`; never in YAML, logs, or traces |
+| Search | Serper + provider-native where available (D-010) |
+
+## Env vs config (D-028)
+
+| Target | Env file (secrets + mode, ignored) | Template (tracked) | Tunables (tracked) |
+|---|---|---|---|
+| EU backend | root `.env` | root `.env.example` | `config/app.yaml` (`dev` / `prod`), `config/llm/` |
+| RU hosting lead handler | `deploy/sweb/.env` → host `<app dir>/.env` | `deploy/sweb/.env.example` | `deploy/sweb/lead_config.json` (`dev` / `prod`) |
+
+`APP_ENV=dev`: local only, CORS open, no domain. `APP_ENV=prod`: site origin required (fail fast), strict CORS, HTTPS. Non-secret tunables never go to env (exception: owner overrides on the RU host).
+
+## Database
+
+| Setting | Value |
+|---|---|
+| MVP | none — EU backend keeps limits, chat sessions and the miss registry in memory (single worker; lost on restart) + redacted KB-miss JSONL in `data/traces/kb_miss/` (D-004, D-012); lead handler keeps only a file spool + daily counters in its state dir |
+
+**Constraints:**
+1. Switching stacks = edit the tables above only; do not scatter alternate commands in domain rules.

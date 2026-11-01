@@ -1,33 +1,34 @@
 # Contract: llm layer
 
-Status: REFINED in stage 0 (Planner 2026-10-30) · pattern → `llm-wrapper-design`
+Status: REFINED in stage 1 (Planner 2026-10-31) · was REFINED in stage 0 · pattern → `llm-wrapper-design`
 
 Changelog:
-- Qwen **flash** + **plus** registered; model choice **only via task YAML** / `providers.yaml` (never hardcoded in app logic).
-- Intent: smoke + assistant → flash; ТЗ/КП analysis → plus (S2+). Exact API id strings verified at implement time (`qwen-flash` / `qwen-plus` placeholders until then).
-- Live smoke ≥1 Qwen (accepted).
+- S0: Qwen **flash** + **plus** registered; model choice **only via task YAML** / `providers.yaml` (never hardcoded in app logic). Live smoke ≥1 Qwen.
+- **S1**: multi-message call (system + history window + current) with optional JSON-object output; one repair attempt on schema failure owned by the caller (`assistant`); task YAMLs `assistant_classify` + `assistant_answer` with versioned prompts; prompt version exposed for logs; optional `openai` provider entry (model id from the owner).
 
 ## Purpose
 One entry point for every model call and web search; provider switch by config only.
 
 ## Input
-- Task name → task YAML (provider, model, temperature, retries, prompt file + version, output schema, allowed tools).
-- Messages (already redacted by guard), optional tool set (web search).
+- Task name → task YAML (provider, model, temperature, retries, max_tokens, prompt file + version, `response_format: text|json_object`).
+- Messages (already redacted by guard): `[{role: system|user|assistant, content}]`; the client prepends the task system prompt.
 
 ## Output
-- Text or schema-validated object; usage metadata (no message content in logs).
-- Search hits `{title, url, snippet}` when enabled (S0 stub OK).
+- `LlmResponse{text, model, provider, prompt_version, prompt_tokens, completion_tokens, total_tokens, latency_ms}`; for `json_object` tasks the caller parses / validates `text` (pydantic) and may call once more with a repair message.
+- Search hits `{title, url, snippet}` when enabled (not used in S1).
 
 ## Errors
-Missing key of selected provider → fail at start. Transient → retries then typed error. Schema violation → one repair then error.
+Missing key of selected provider → fail at engine create (`ValueError`, no silent fallback). Transient → `retries` then typed `LlmUnavailable` (mapped by api to `provider_unavailable`). Logs: sizes, tokens, latency, task, model, prompt version — never message bodies.
 
-## S0 defaults
-- Provider: `qwen` (`QWEN_API_KEY`).
-- Models in config: placeholders `qwen-flash`, `qwen-plus` (coder verifies against provider docs or allowlisted project config).
-- Task intent: `smoke_chat` → flash; future `assistant` → flash; future estimate-pipeline tasks → plus.
+## Tasks (S1)
+| Task YAML | Prompt | Output | Start model |
+|---|---|---|---|
+| `config/llm/assistant_classify.yaml` | `src/llm/prompts/assistant_classify_v1.md` | `json_object` (schema → `assistant.md`) | `qwen` flash (low temperature, small max_tokens) |
+| `config/llm/assistant_answer.yaml` | `src/llm/prompts/assistant_answer_v1.md` | `json_object` | `qwen` flash |
+Switching a step to OpenAI = add `openai` to `providers.yaml` (base_url, model id, `OPENAI_API_KEY`) and edit the task YAML; no code change. Model comparison / token optimisation → later eval stage.
 
 ## Success check
-Live smoke for smoke-task model; offline mocked transport tests.
+Offline: mocked transport (respx) — multi-message order, JSON mode flag passed, retries, `LlmUnavailable`, no bodies in logs. Live: S1 scenario set via `test_live.sh`.
 
 ## Open points
-Verify exact model id strings; native-search spike optional; search caps S2/S3.
+OpenAI model id + key availability (owner); provider JSON-mode support verified at implement time (fallback: instruct JSON in prompt + strict parse); native search (S2).
