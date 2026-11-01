@@ -1,4 +1,10 @@
-"""Run: uv run --locked python -m dev.site_check"""
+"""Run: uv run --locked python -m dev.site_check
+
+Проверки лендинга: секреты, CDN, inline style, форма заявки, секреты deploy/sweb;
+S1 — на каждой странице config.js → pd_redact.js → widget.js, раздел «Чат-помощник»
+в policy.html, нет обещаний «ПД не попадают в модель» (D-029), config.js без ключей,
+widget.js без innerHTML, lead_form.js шлёт в form_sent только session_id.
+"""
 
 from __future__ import annotations
 
@@ -63,6 +69,23 @@ CDN_PATTERNS = [
         "external web font",
     ),
 ]
+
+CONTENT = REPO / "content"
+
+# S1 widget: every page loads these, in this order, with a depth-correct relative path.
+WIDGET_SCRIPTS = ("config.js", "pd_redact.js", "widget.js")
+POLICY_PAGE = "policy.html"
+POLICY_CHAT_HEADING = re.compile(r"<h2\b[^>]*>\s*Чат-помощник\s*</h2>")
+# D-029: never promise that PD cannot reach the language model.
+OVERCLAIM_PHRASES = ("не передаются в языковую модель", "гарантированно не попадают")
+CONFIG_API_BASE = re.compile(r"""apiBase\s*:\s*["']([^"']*)["']""")
+CONFIG_KEY_LIKE = [
+    (re.compile(r"(?i)api[_-]?key|secret|token|password|bearer"), "key-like name"),
+    (re.compile(r"[A-Za-z0-9_\-]{32,}"), "long opaque string"),
+]
+# lead_form.js: every JSON body it builds is the form_sent marker {session_id: …} only.
+LEAD_JS_JSON_CALL = re.compile(r"JSON\.stringify\(")
+LEAD_JS_FORM_SENT_BODY = re.compile(r"JSON\.stringify\(\{\s*session_id:\s*[\w.]+\s*\}\)")
 
 INLINE_STYLE = re.compile(r"""\sstyle\s*=\s*["']""", re.I)
 # Layout smells: styling via bare section/h1 as primary hooks in page CSS files
@@ -137,6 +160,84 @@ def _check_lead_form(path: Path) -> list[str]:
     return errors
 
 
+def _check_widget_scripts(page: Path, text: str) -> list[str]:
+    """Page includes config.js → pd_redact.js → widget.js with the right relative prefix."""
+    rel = page.relative_to(REPO)
+    prefix = "../" * (len(page.relative_to(LANDING).parts) - 1)
+    positions: list[int] = []
+    for name in WIDGET_SCRIPTS:
+        src = re.escape(f"{prefix}js/{name}")
+        tag = re.compile(rf"""<script\b[^>]*\bsrc\s*=\s*["']{src}["']""")
+        found = tag.search(text)
+        if found is None:
+            return [f"{rel}: missing <script src=\"{prefix}js/{name}\">"]
+        positions.append(found.start())
+    if positions != sorted(positions):
+        return [f"{rel}: widget scripts must load in order {', '.join(WIDGET_SCRIPTS)}"]
+    return []
+
+
+def _check_overclaim() -> list[str]:
+    """D-029: no page, script or content file promises that PD never reaches the LLM."""
+    errors: list[str] = []
+    paths = [*_iter_files(LANDING)]
+    if CONTENT.is_dir():
+        paths.extend(sorted(CONTENT.rglob("*.md")))
+    for path in paths:
+        text = path.read_text(encoding="utf-8", errors="replace").lower()
+        for phrase in OVERCLAIM_PHRASES:
+            if phrase in text:
+                errors.append(f"{path.relative_to(REPO)}: overclaim phrase «{phrase}» (D-029)")
+    return errors
+
+
+def _check_config_js(path: Path) -> list[str]:
+    rel = path.relative_to(REPO)
+    text = path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    found = CONFIG_API_BASE.search(text)
+    if found is None:
+        errors.append(f"{rel}: apiBase missing")
+    elif not re.fullmatch(r"https?://[^\s/]+(/\S*)?", found.group(1)):
+        errors.append(f"{rel}: apiBase must be an http(s):// URL")
+    for pattern, label in CONFIG_KEY_LIKE:
+        if pattern.search(text):
+            errors.append(f"{rel}: possible secret ({label})")
+    return errors
+
+
+def _check_widget_js(path: Path) -> list[str]:
+    """Reply text is rendered via textContent only; input masked for Metrica; D-029 policy link."""
+    rel = path.relative_to(REPO)
+    text = path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    if "PdRedact" not in text:
+        errors.append(f"{rel}: does not call PdRedact")
+    if "textContent" not in text:
+        errors.append(f"{rel}: messages must be rendered with textContent")
+    if "innerHTML" in text:
+        errors.append(f"{rel}: innerHTML is forbidden (model text must never become HTML)")
+    if MASK_CLASS not in text:
+        errors.append(f"{rel}: widget input lacks Metrica mask class {MASK_CLASS}")
+    if "/policy.html" not in text:
+        errors.append(f"{rel}: pre-send note lacks the /policy.html link (D-029)")
+    return errors
+
+
+def _check_lead_js_form_sent(path: Path) -> list[str]:
+    """lead_form.js calls form_sent; its only JSON bodies are {session_id: …} (no form values)."""
+    rel = path.relative_to(REPO)
+    text = path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    if "form_sent" not in text:
+        errors.append(f"{rel}: chat hand-off form_sent call missing")
+    calls = len(LEAD_JS_JSON_CALL.findall(text))
+    allowed = len(LEAD_JS_FORM_SENT_BODY.findall(text))
+    if allowed == 0 or calls != allowed:
+        errors.append(f"{rel}: JSON request bodies must be {{session_id: …}} only (form_sent)")
+    return errors
+
+
 def _iter_sweb_files(root: Path) -> list[Path]:
     """Files under deploy/sweb/ except env files (template allowed) and state/ caches."""
     if not root.is_dir():
@@ -191,8 +292,10 @@ def check() -> int:
         LANDING / "css" / "base.css",
         LANDING / "css" / "layout.css",
         LANDING / "css" / "components.css",
+        LANDING / "js" / "config.js",
         LANDING / "js" / "pd_redact.js",
         LANDING / "js" / "widget.js",
+        LANDING / POLICY_PAGE,
         LANDING / LEAD_PAGE,
         LANDING / "thanks.html",
         LANDING / "js" / "lead_form.js",
@@ -206,8 +309,13 @@ def check() -> int:
         header = SITE_HEADER.search(text)
         if header and not HEADER_LEAD_LINK.search(header.group(0)):
             errors.append(f"{page.relative_to(REPO)}: header lacks «Оставить заявку» → lead.html")
+        errors.extend(_check_widget_scripts(page, text))
     if (LANDING / LEAD_PAGE).is_file():
         errors.extend(_check_lead_form(LANDING / LEAD_PAGE))
+    policy = LANDING / POLICY_PAGE
+    if policy.is_file() and not POLICY_CHAT_HEADING.search(policy.read_text(encoding="utf-8")):
+        errors.append(f"{policy.relative_to(REPO)}: «Чат-помощник» section heading missing (D-029)")
+    errors.extend(_check_overclaim())
     errors.extend(_check_sweb_secrets())
 
     for path in _iter_files(LANDING):
@@ -228,6 +336,8 @@ def check() -> int:
     # Widget must mention PD warning / redact placeholders
     widget = LANDING / "js" / "widget.js"
     redact = LANDING / "js" / "pd_redact.js"
+    config_js = LANDING / "js" / "config.js"
+    lead_js = LANDING / "js" / "lead_form.js"
     if redact.is_file():
         rt = redact.read_text(encoding="utf-8")
         placeholders = (
@@ -240,9 +350,11 @@ def check() -> int:
             if ph not in rt:
                 errors.append(f"pd_redact.js missing placeholder {ph}")
     if widget.is_file():
-        wt = widget.read_text(encoding="utf-8")
-        if "PdRedact" not in wt:
-            errors.append("widget.js does not call PdRedact")
+        errors.extend(_check_widget_js(widget))
+    if config_js.is_file():
+        errors.extend(_check_config_js(config_js))
+    if lead_js.is_file():
+        errors.extend(_check_lead_js_form_sent(lead_js))
 
     for w in warnings:
         print(f"WARN: {w}")

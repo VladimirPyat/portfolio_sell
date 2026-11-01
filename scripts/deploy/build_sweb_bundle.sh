@@ -6,6 +6,8 @@
 # Never copies any .env file or state/ dir. See manuals/deploy.md.
 #
 # Usage: scripts/deploy/build_sweb_bundle.sh [--noindex] [--probe] [--python /usr/bin/python3.11]
+#                                            [--api-base https://api.<domain>]
+# --api-base: chat API URL written into public_html/js/config.js (https:// required unless --noindex).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -16,6 +18,7 @@ cd "${ROOT}"
 NOINDEX=0
 PROBE=0
 PY_SHEBANG="/usr/bin/python3.11"
+API_BASE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -24,10 +27,23 @@ while [[ $# -gt 0 ]]; do
     --python)
       [[ $# -ge 2 ]] || { echo "--python needs a path" >&2; exit 2; }
       PY_SHEBANG="$2"; shift 2 ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    --api-base)
+      [[ $# -ge 2 ]] || { echo "--api-base needs a URL" >&2; exit 2; }
+      API_BASE="${2%/}"; shift 2 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
+
+if [[ -n "${API_BASE}" ]]; then
+  # Scheme + host[:port][/path]; no quotes or spaces (value is written into a JS string).
+  if [[ ! "${API_BASE}" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]]; then
+    echo "--api-base: not a plain http(s) URL: ${API_BASE}" >&2; exit 2
+  fi
+  if [[ "${NOINDEX}" -eq 0 && "${API_BASE}" != https://* ]]; then
+    echo "--api-base must be https:// for an indexed (prod) bundle; use --noindex for dev" >&2; exit 2
+  fi
+fi
 
 LANDING="ai_landing"
 SWEB="deploy/sweb"
@@ -70,6 +86,14 @@ write_cgi() {
 copy_tree "${LANDING}" "${OUT}/public_html"
 write_cgi "${SWEB}/public_html/lead.cgi" "${OUT}/public_html/lead.cgi"
 tr -d '\r' < "${SWEB}/public_html/.htaccess" > "${OUT}/public_html/.htaccess"
+
+CONFIG_JS="${OUT}/public_html/js/config.js"
+if [[ -n "${API_BASE}" ]]; then
+  sed -i -E "s|apiBase: \"[^\"]*\"|apiBase: \"${API_BASE}\"|" "${CONFIG_JS}"
+  grep -q "apiBase: \"${API_BASE}\"" "${CONFIG_JS}" \
+    || { echo "ERROR: failed to set apiBase in ${CONFIG_JS}" >&2; exit 1; }
+fi
+API_BASE_SHOWN="$(grep -oE 'apiBase: "[^"]*"' "${CONFIG_JS}" | head -n 1 || true)"
 
 if [[ "${PROBE}" -eq 1 ]]; then
   write_cgi "${SWEB}/probe/probe.cgi" "${OUT}/public_html/probe.cgi"
@@ -125,6 +149,7 @@ fi
 echo "Bundle: ${OUT}/"
 echo "Zip:    ${ZIP}"
 echo "Shebang: #!${PY_SHEBANG}   noindex: ${NOINDEX}   probe: ${PROBE}"
+echo "Chat API (js/config.js): ${API_BASE_SHOWN}$([[ -z "${API_BASE}" ]] && echo '   (repo default)')"
 cat <<'NEXT'
 
 Next steps (details: manuals/deploy.md):

@@ -2,10 +2,17 @@
  * Lead form (lead.html): sets form_ts, posts same-origin with Accept: application/json,
  * shows the lead ID on success and error texts by code. Without JS the form posts
  * normally and the handler redirects to thanks.html.
- * Texts: content/site/lead_form.md. No secrets, no third-party scripts.
+ * Chat hand-off (S1): a pending KB miss from widget.js prefills #lead-message; after a
+ * successful submit the EU API gets POST /chat/miss/{miss_id}/form_sent with session_id only —
+ * never form values.
+ * Texts: content/site/lead_form.md, hand-off note: content/site/widget.md.
+ * No secrets, no third-party scripts.
  */
 (function () {
   "use strict";
+
+  var KEY_MISS = "ps_chat_miss_v1";
+  var PREFILL_NOTE = "Вопрос из чата подставлен — можно отредактировать.";
 
   var ERROR_TEXTS = {
     invalid:
@@ -56,6 +63,65 @@
     fallback.hidden = !SHOW_CONTACTS[code];
   }
 
+  function readMiss() {
+    try {
+      var miss = JSON.parse(sessionStorage.getItem(KEY_MISS) || "null");
+      if (
+        miss &&
+        typeof miss.miss_id === "string" &&
+        miss.miss_id &&
+        typeof miss.session_id === "string" &&
+        miss.session_id
+      ) {
+        return miss;
+      }
+    } catch (_e) {
+      /* storage disabled or corrupt value: no hand-off */
+    }
+    return null;
+  }
+
+  function clearMiss() {
+    try {
+      sessionStorage.removeItem(KEY_MISS);
+    } catch (_e) {
+      /* storage disabled */
+    }
+  }
+
+  function prefillFromChat(miss) {
+    var message = el("lead-message");
+    if (!miss || !message || message.value || typeof miss.question !== "string") return;
+    var limit = message.maxLength > 0 ? message.maxLength : miss.question.length;
+    var question = miss.question.trim().slice(0, limit);
+    if (!question) return;
+    message.value = question;
+    var note = document.createElement("p");
+    note.className = "lead-form__prefill-note";
+    note.textContent = PREFILL_NOTE;
+    message.parentNode.insertBefore(note, message.nextSibling);
+  }
+
+  function markFormSent() {
+    var miss = readMiss();
+    var cfg = window.AgentsLabConfig || {};
+    var apiBase = String(cfg.apiBase || "").replace(/\/+$/, "");
+    if (!miss || !apiBase) {
+      clearMiss();
+      return;
+    }
+    fetch(apiBase + "/chat/miss/" + encodeURIComponent(miss.miss_id) + "/form_sent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: miss.session_id }),
+      keepalive: true
+    })
+      .catch(function () {
+        /* marker is best effort: the lead itself is already sent */
+      })
+      .then(clearMiss);
+  }
+
   function init() {
     var form = el("lead-form");
     if (!form) return;
@@ -69,6 +135,8 @@
     if (ts) ts.value = String(Date.now());
 
     if (!window.fetch || !window.URLSearchParams || !window.FormData) return;
+
+    prefillFromChat(readMiss());
 
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
@@ -97,6 +165,7 @@
             successId.textContent = "#" + (data.lead_id || "");
             success.hidden = false;
             success.scrollIntoView({ behavior: "smooth", block: "start" });
+            markFormSent();
             return;
           }
           showError((data && data.error) || "unavailable", data && data.fields, form, status, fallback);

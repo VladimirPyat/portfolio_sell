@@ -197,13 +197,28 @@
   opacity: 0.85;
 }
 
+/* Pre-send PD note, directly above the input (D-029) */
 .widget__warning {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   background: var(--color-warn-bg);
   color: var(--color-warn);
   font-size: 0.78rem;
-  border-bottom: 1px solid #e6c980;
+  border-top: 1px solid #e6c980;
+}
+
+.widget__warning + .widget__form {
+  border-top: 0;
+}
+
+.widget__link {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.widget__warning .widget__link {
+  color: var(--color-warn);
+  font-weight: 600;
 }
 
 .widget__messages {
@@ -222,6 +237,27 @@
   border-radius: var(--radius);
   font-size: 0.88rem;
   max-width: 95%;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.widget__typing {
+  color: var(--color-ink-muted);
+  font-style: italic;
+}
+
+.widget__cta {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.widget__msg-hint {
+  align-self: flex-start;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-accent-hover);
 }
 
 .widget__msg--bot {
@@ -251,6 +287,7 @@
 
 .widget__input {
   flex: 1;
+  min-width: 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
   padding: 0.5rem 0.65rem;
@@ -258,12 +295,24 @@
   font-size: 0.9rem;
 }
 
-.widget__offer {
+.widget__input:disabled,
+.widget__send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.widget__hint {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  font-size: 0.8rem;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-hover);
+  padding: var(--space-1) var(--space-3) 0;
+  font-size: 0.78rem;
+  color: var(--color-warn);
+}
+
+.widget__left {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: 0.72rem;
+  color: var(--color-ink-muted);
 }
 
 .widget__contacts {
@@ -271,6 +320,13 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: 0 var(--space-3) var(--space-3);
+}
+
+.widget__estimate--highlight {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
 
 /* Header call to action («Оставить заявку») */
@@ -356,6 +412,13 @@
 .lead-form__textarea {
   resize: vertical;
   min-height: 7rem;
+}
+
+/* Note under the message prefilled from the chat (widget hand-off) */
+.lead-form__prefill-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-accent-hover);
 }
 
 .lead-form__consent {
