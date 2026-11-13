@@ -1,0 +1,14 @@
+{
+  "read_weight": 0.2,
+  "no_files_component": "Анализ и обсуждение (без правок файлов)",
+  "terminal_component": "Работа вне чатов (терминал)",
+  "unmatched_component": "Прочее (не сопоставлено)",
+  "components": [
+    {"name": "Анализ задачи, выбор архитектуры", "globs": ["docs/*", "agent_docs/plans/*", "agent_docs/contracts/*", "agent_docs/drafts/*"]},
+    {"name": "Планирование этапов", "globs": ["agent_docs/instructions/*", "agent_docs/progress/*"]},
+    {"name": "Создание структуры", "globs": ["pyproject.toml", "uv.lock", ".gitignore", ".cursor*", ".env.example", "scripts/dev/*", "config/*"]},
+    {"name": "Модуль api", "globs": ["src/api/*", "tests/*api*"]},
+    {"name": "Тестирование", "globs": ["tests/*", "agent_docs/reports/*"]},
+    {"name": "Документация", "globs": ["README.md", "manuals/*"]}
+  ]
+}

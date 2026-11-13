@@ -62,6 +62,11 @@ deploy/sweb/state/
 # ephemeral skill scratch (facts/brief while packaging a case)
 agent_docs/drafts/landing-work/
 
+# estimate-effort: per-project reports + copies of other repos' docs (keep operator README)
+agent_docs/drafts/proj_data/*
+!agent_docs/drafts/proj_data/README.md
+.effort/
+
 # runtime / generated data (analog index, eval results, traces)
 data/analogs/
 data/eval/work/
