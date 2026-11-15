@@ -1,0 +1,311 @@
+version: 1
+task_types:
+  text_classification:
+    family: text
+    title_ru: Классификация текста
+    corpus_based: false
+    default_latency: batch
+  info_extraction:
+    family: text
+    title_ru: Извлечение информации
+    corpus_based: false
+    default_latency: batch
+  document_processing:
+    family: text
+    title_ru: Обработка документов
+    corpus_based: false
+    default_latency: batch
+  summarization_reporting:
+    family: text
+    title_ru: Саммаризация / отчёты
+    corpus_based: false
+    default_latency: streamed_long
+  text_generation:
+    family: text
+    title_ru: Генерация текста
+    corpus_based: false
+    default_latency: streamed_long
+  qa_over_docs:
+    family: text
+    title_ru: QA по документам
+    corpus_based: true
+    default_latency: interactive
+  faq_bot:
+    family: text
+    title_ru: FAQ-бот
+    corpus_based: true
+    default_latency: interactive
+  action_agent:
+    family: text
+    title_ru: Агент действий
+    corpus_based: false
+    default_latency: interactive
+  multi_step_agent:
+    family: text
+    title_ru: Мультишаговый агент
+    corpus_based: false
+    default_latency: interactive
+  matching_search:
+    family: text
+    title_ru: Сопоставление / поиск
+    corpus_based: true
+    default_latency: interactive
+  speech_to_text:
+    family: voice
+    title_ru: Распознавание речи
+    corpus_based: false
+    default_latency: batch
+  call_analytics:
+    family: voice
+    title_ru: Аналитика звонков
+    corpus_based: false
+    default_latency: batch
+  voice_bot:
+    family: voice
+    title_ru: Голосовой бот
+    corpus_based: false
+    default_latency: realtime_voice
+  image_recognition:
+    family: vision
+    title_ru: Распознавание изображений
+    corpus_based: false
+    default_latency: batch
+  face_identification:
+    family: vision
+    title_ru: Идентификация лиц
+    corpus_based: false
+    default_latency: interactive
+  video_analytics:
+    family: vision
+    title_ru: Видеоаналитика
+    corpus_based: false
+    default_latency: realtime_vision
+  tabular_ml:
+    family: data
+    title_ru: Табличный ML
+    corpus_based: false
+    default_latency: batch
+  other_ai:
+    family: other
+    title_ru: Прочий ИИ
+    corpus_based: false
+    default_latency: batch
+vocabularies:
+  modality:
+  - text
+  - voice
+  - vision
+  mode:
+  - dialog
+  - documents
+  - agent
+  - stream
+  project_type:
+  - chat_bot
+  - documents_pipeline
+  - agent
+  - voice_bot
+  - speech_analytics
+  - image_analysis
+  - video_stream
+  - free
+  ai_scope:
+  - ai_core
+  - ai_partial
+  - no_ai
+  - out_of_scope
+  out_of_scope_reason:
+  - not_ai
+  - stack_not_supported
+  - illegal
+  - other
+  functions_count:
+  - '1'
+  - '2_3'
+  - 4_plus
+  rules_clarity:
+  - clear
+  - fuzzy
+  - unknown
+  custom_training:
+  - none
+  - fine_tune
+  - dataset_labeling
+  corpus_size:
+  - tiny
+  - small
+  - medium
+  - large
+  - very_large
+  - unknown
+  corpus_updates:
+  - static
+  - periodic
+  - live
+  - unknown
+  data_formats:
+  - pdf
+  - docx
+  - scans_images
+  - spreadsheets
+  - audio
+  - video
+  - web_pages
+  - db
+  labeled_data:
+  - 'yes'
+  - 'no'
+  - unknown
+  pd_signals:
+  - clients_contacts
+  - healthcare
+  - hr_employees
+  - biometrics
+  - minors
+  - finance_docs
+  - call_records
+  - other_pd
+  load_signals:
+  - chain_branches
+  - call_center
+  - all_calls
+  - public_site_traffic
+  - internal_team
+  - single_user
+  - continuous_stream
+  deploy_explicit:
+  - none
+  - on_prem_required
+  - ru_only
+  - cloud_ok
+  interface:
+  - none_api_batch
+  - messenger_bot
+  - web_widget
+  - simple_web
+  - rich_web_app
+  - mobile_app
+  - inside_client_system
+  rich_ui_signals:
+  - many_roles
+  - interactive_dashboards
+  - editors
+  - heavy_client_logic
+  accuracy_signals:
+  - money_actions
+  - document_checks
+  - security_access
+  - legal_medical_finance_decisions
+  - identification
+  - human_reviews_output
+  latency_signals:
+  - voice_dialog
+  - video_stream
+  - site_chat
+  - long_output
+  - overnight_ok
+  integrations:
+  - bitrix24
+  - amocrm
+  - 1c
+  - telephony
+  - messengers
+  - email
+  - spreadsheets
+  - google_calendar
+  - cms_site
+  - erp
+  - marketplaces
+  - payments
+  - custom_api
+  - client_db
+  client_language:
+  - python
+  - js_ts
+  - php
+  - java
+  - csharp
+  - cpp
+  - 1c
+  - other
+  - none
+  content_languages:
+  - ru
+  - multi
+  confidence:
+  - stated
+  - inferred
+  - unknown
+signal_maps:
+  pd_signals:
+    healthcare: sensitive
+    biometrics: sensitive
+    minors: sensitive
+    finance_docs: sensitive
+    clients_contacts: ordinary
+    hr_employees: ordinary
+    call_records: ordinary
+    other_pd: ordinary
+  accuracy_signals:
+    security_access: critical
+    legal_medical_finance_decisions: critical
+    identification: critical
+    money_actions: high
+    document_checks: high
+    human_reviews_output: high
+  latency_signals:
+    voice_dialog: realtime_voice
+    video_stream: realtime_vision
+    site_chat: interactive
+    long_output: streamed_long
+    overnight_ok: batch
+  load_signals:
+    chain_branches: medium
+    call_center: medium
+    all_calls: medium
+    public_site_traffic: medium
+    continuous_stream: high
+    internal_team: tiny
+    single_user: tiny
+load_tiny_max: 100
+load_medium_max: 10000
+defaults:
+  ai_scope: ai_core
+  functions_count: '1'
+  rules_clarity: fuzzy
+  custom_training: none
+  corpus_size: tiny
+  corpus_updates: static
+  labeled_data: unknown
+  deploy_explicit: none
+  interface: messenger_bot
+  client_language: none
+  content_languages: ru
+  pd_level: none
+  load_level: tiny
+  accuracy_tier: standard
+  latency_tier: batch
+allowed_languages:
+- python
+- js_ts
+gpu_rule:
+  needs_gpu_stack_keys:
+  - local_llm
+  - local_asr
+  - local_vision
+  - vllm
+  - faster_whisper
+  min_load: medium
+rich_ui_min_signals: 1
+sensitive_pd_signals:
+- healthcare
+- biometrics
+- minors
+- finance_docs
+critical_accuracy_signals:
+- security_access
+- legal_medical_finance_decisions
+- identification
+high_accuracy_signals:
+- money_actions
+- document_checks

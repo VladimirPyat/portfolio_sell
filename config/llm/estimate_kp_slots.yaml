@@ -1,0 +1,10 @@
+# KP slot texts only (inputs/outputs/proposals). No hours/₽. Assembly is code.
+task: estimate_kp_slots
+provider: qwen
+model: qwen-flash
+temperature: 0
+retries: 2
+timeout_s: 60
+max_tokens: 1200
+response_format: json_object
+prompt: estimate_kp_slots_v1.md

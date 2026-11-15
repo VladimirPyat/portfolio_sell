@@ -1,0 +1,78 @@
+min_price_impact: 0.1
+max_per_round: 6
+arch_priority:
+- deploy_explicit
+- interface_final
+- pd_level
+- accuracy_tier
+- latency_tier
+- corpus_size
+fields:
+  corpus_size:
+    alternatives:
+    - tiny
+    - small
+    - medium
+    - large
+    - very_large
+    text_ru: Какой объём базы знаний / корпуса документов?
+  pd_level:
+    alternatives:
+    - none
+    - ordinary
+    - sensitive
+    text_ru: Какие персональные данные обрабатываются?
+  load_level:
+    alternatives:
+    - tiny
+    - medium
+    - high
+    text_ru: Какая ожидаемая нагрузка (запросов в день)?
+  accuracy_tier:
+    alternatives:
+    - standard
+    - high
+    - critical
+    text_ru: Насколько критична точность ответа / решения?
+  latency_tier:
+    alternatives:
+    - realtime_voice
+    - realtime_vision
+    - interactive
+    - streamed_long
+    - near_batch
+    - batch
+    text_ru: Какие требования к задержке ответа?
+  interface_final:
+    alternatives:
+    - none_api_batch
+    - messenger_bot
+    - web_widget
+    - simple_web
+    - rich_web_app
+    - mobile_app
+    - inside_client_system
+    text_ru: Какой интерфейс для пользователей нужен?
+  deploy_explicit:
+    alternatives:
+    - none
+    - on_prem_required
+    - ru_only
+    - cloud_ok
+    text_ru: Есть ли требования к размещению (облако / on-prem / только РФ)?
+  labeled_data:
+    alternatives:
+    - 'yes'
+    - 'no'
+    text_ru: Есть ли размеченные данные для обучения / оценки?
+volume_params:
+  n_fields: Сколько полей нужно извлекать?
+  n_classes: Сколько классов классификации?
+  n_agents: Сколько агентов в оркестрации?
+  n_tools: Сколько инструментов / внешних действий?
+  n_sites: Сколько сайтов парсить?
+  n_docs: Сколько документов в корпусе?
+  n_categories: Сколько категорий сопоставления?
+  n_filters: Сколько фильтров / условий?
+  n_examples: Сколько примеров в оценочном наборе?
+  n_formats: Сколько форматов входных данных?

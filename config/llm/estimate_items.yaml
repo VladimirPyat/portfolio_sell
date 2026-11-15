@@ -1,0 +1,10 @@
+# Estimator step 4: work items for one block (catalog slice).
+task: estimate_items
+provider: qwen
+model: qwen-flash
+temperature: 0
+retries: 3
+timeout_s: 60
+max_tokens: 1000
+response_format: json_object
+prompt: estimate_items_v2.md

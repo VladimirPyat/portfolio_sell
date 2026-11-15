@@ -88,25 +88,32 @@
 | `output_format` | формат КП с S2b: `html_blank` / `plain_text` | `html_blank` |
 | `max_clarification_rounds` | сколько раундов ответов (сайт: 1) | 1 |
 | `max_tz_chars` | максимум символов ТЗ | 12000 |
+| `max_answers` | максимум ответов на уточнения в одном запросе | 40 |
+| `max_answer_chars` | максимум символов одного `answer_text` | 2000 |
 | `max_parallel_items` | параллельные вызовы `estimate_items` | 6 |
 | `votes` | 1 или 3 (majority по фактам профиля) | 1 |
+| `pipeline` | `composer` (default) или `legacy` (blocks/items) | `composer` |
 | `config_dir` | корень YAML оценщика (`estimator/`, `pricing/`, `analogs/`) | `config` |
 
 ## `config/estimator/`
 
 | Файл | Назначение |
 |------|------------|
-| `profile.yaml` | типы задач, словари фактов, пороги load, defaults, GPU-правило, сигнал→уровень |
-| `questions.yaml` | `min_price_impact`, `max_per_round`, тексты вопросов по полям профиля и volume |
-| `blocks.yaml` | LLM-виды блоков + `code_added` (`quality`, `pd_measures`, `deployment`) |
-| `stack_catalog.yaml` | правила стека (черновик research; `# status: draft` до ✅ владельца) |
+| `types.yaml` | 7 типов + `free`, скелеты юнитов, теги, hard-node / kp_mode rules |
+| `normalize_policy.yaml` | caps, code-added unit keys, channel/UI/deploy maps (EST-002) |
+| `risks.yaml` | закрытый каталог рисков КП + пороги |
+| `profile.yaml` | legacy task_types + словари фактов, пороги load, defaults, GPU-правило |
+| `questions.yaml` | `min_price_impact`, `max_per_round` (6), `arch_priority`, тексты вопросов |
+| `blocks.yaml` | **deprecated default** — LLM-виды блоков для `--pipeline legacy` |
+| `stack_catalog.yaml` | правила стека (draft; match по item_key / unit key) |
 
 ## `config/pricing/`
 
 | Файл | Назначение |
 |------|------------|
-| `catalog.yaml` | позиции сметы: base / per_unit / segments / tiers / manual, `profile_link`, `added_by` |
-| `rates.yaml` | `rate`, `k_agent`, `min_project_price`, доли теста/фиксов, pre-contract, buffer, adds, cap, rounding, `primary`, `changelog` |
+| `units.yaml` | каталог юнитов (уникальные keys, anchors / base_hours, rate_class R1–R4\|org_*) |
+| `rates.yaml` | legacy `rate`/`k_agent` + composer `rate_classes`, `risk_reserve`, `prep_hours`, buffer, rounding |
+| `catalog.yaml` | **deprecated default** — позиции blocks/items для legacy |
 
 Калибровка владельца: правите `rate` / `k_agent` / нормы в `catalog.yaml` и добавляете строку в `changelog:` соответствующего файла (без автоподгона).
 

@@ -1,0 +1,41 @@
+# DEPRECATED as default mainline (S2a_v2 composer). Kept for --pipeline legacy.
+version: 1
+llm_kinds:
+  input_channel:
+    title_ru: Канал ввода
+    description: Как пользователи или системы передают данные в решение
+  understanding:
+    title_ru: Понимание
+    description: Классификация, извлечение, OCR, STT, vision, генерация
+  agent_logic:
+    title_ru: Логика агента
+    description: Диалог, ветвления, мульти-агент, tool calling
+  knowledge:
+    title_ru: База знаний
+    description: Корпус, RAG / in-prompt, синхронизация
+  matching:
+    title_ru: Сопоставление
+    description: Правила и категории matching / search
+  integrations:
+    title_ru: Интеграции
+    description: CRM, 1C, API, таблицы, телефония
+  output_channel:
+    title_ru: Канал вывода
+    description: Ответ текстом, документ, CRM, TTS
+  ui:
+    title_ru: Интерфейс
+    description: Админка, веб-приложение, дашборд
+code_added:
+- quality
+- pd_measures
+- deployment
+code_kinds:
+  quality:
+    title_ru: Качество
+    description: Оценка, кросс-проверка, human-in-the-loop
+  pd_measures:
+    title_ru: Меры ПД
+    description: Организационные и технические меры по ПД
+  deployment:
+    title_ru: Развёртывание
+    description: Docker / сервер / GPU / мониторинг

@@ -1,0 +1,882 @@
+# DEPRECATED as default mainline (S2a_v2 composer). Kept for --pipeline legacy.
+version: 1
+changelog:
+- '2026-11-02: seed values from scoring.md; awaiting calibration'
+- '2026-11-03: calibration v1 — cut understanding (vision/STT/OCR/classify/extract), agent_logic, knowledge,
+  matching; keep near-band voice/integrations mostly'
+- '2026-11-03: calibration v2 — further cuts STT/vision/llm_generation/agent_logic/UI/knowledge; slight
+  bump voice_sip/tts; offline rescore of cal1 (no new LLM eval)'
+- '2026-11-03: calibration v3 — asymmetric: bump voice/STT/multi-agent; cut site_parsing/custom_api/OCR/vision/webhook;
+  + stronger normalize'
+- '2026-11-03: calibration v3b — further voice/multi_agent bump; site_parsing/custom_api trim'
+items:
+- key: http_webhook
+  block_kind: input_channel
+  title_ru: HTTP webhook / API вход
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 6.12
+    per_unit: 0.0
+    units_included: 0
+- key: telegram_bot
+  block_kind: input_channel
+  title_ru: Telegram-бот
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 12
+    per_unit: 0.0
+    units_included: 0
+- key: max_bot
+  block_kind: input_channel
+  title_ru: MAX-бот
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 12
+    per_unit: 0.0
+    units_included: 0
+- key: vk_bot
+  block_kind: input_channel
+  title_ru: VK-бот
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 12
+    per_unit: 0.0
+    units_included: 0
+- key: whatsapp
+  block_kind: input_channel
+  title_ru: WhatsApp-бот
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 14.4
+    per_unit: 0.0
+    units_included: 0
+- key: email_imap
+  block_kind: input_channel
+  title_ru: Email (IMAP)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 10.2
+    per_unit: 0.0
+    units_included: 0
+- key: site_widget
+  block_kind: input_channel
+  title_ru: Виджет на сайте
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 15.0
+    per_unit: 0.0
+    units_included: 0
+- key: voice_sip
+  block_kind: input_channel
+  title_ru: Голосовой канал (SIP)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: null
+  hours:
+    base: 59.07
+    per_unit: 0.0
+    units_included: 0
+- key: site_parsing
+  block_kind: input_channel
+  title_ru: Парсинг сайтов
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - legacy_system
+  - multilingual
+  volume_param: n_sites
+  hours:
+    base: 8.57
+    per_unit: 2.14
+    units_included: 0
+- key: classify_binary
+  block_kind: understanding
+  title_ru: Бинарная классификация
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 8.1
+    per_unit: 0.0
+    units_included: 0
+  variant:
+  - classic_nlp
+  - llm
+- key: classify_multi
+  block_kind: understanding
+  title_ru: Многоклассовая классификация
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: n_classes
+  hours:
+    base: 8.1
+    per_unit: 2.02
+    units_included: 1
+  variant:
+  - classic_nlp
+  - llm
+- key: extract_fields
+  block_kind: understanding
+  title_ru: Извлечение полей
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: n_fields
+  hours:
+    segments:
+    - from: 0
+      to: 7
+      base: 8.16
+      per_unit: 1.36
+    - from: 8
+      to: null
+      base: 16.32
+      per_unit: 2.04
+      units_included: 7
+- key: llm_generation
+  block_kind: understanding
+  title_ru: Генерация текста (LLM)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 3.96
+    per_unit: 0.0
+    units_included: 0
+- key: ocr_printed
+  block_kind: understanding
+  title_ru: OCR печатного текста
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 6.0
+    per_unit: 0.0
+    units_included: 0
+- key: ocr_handwritten
+  block_kind: understanding
+  title_ru: OCR рукописи
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 7.68
+    per_unit: 0.0
+    units_included: 0
+- key: ocr_tables_forms
+  block_kind: understanding
+  title_ru: OCR таблиц и форм
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 8.64
+    per_unit: 0.0
+    units_included: 0
+- key: stt_basic
+  block_kind: understanding
+  title_ru: STT базовый
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 9.4
+    per_unit: 0.0
+    units_included: 0
+- key: stt_diarization
+  block_kind: understanding
+  title_ru: STT с диаризацией
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 11.16
+    per_unit: 0.0
+    units_included: 0
+- key: vision
+  block_kind: understanding
+  title_ru: Компьютерное зрение
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    base: 5.1
+    per_unit: 0.0
+    units_included: 0
+- key: cv_finetune
+  block_kind: understanding
+  title_ru: Дообучение CV-модели
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  - multilingual
+  volume_param: null
+  hours:
+    manual: true
+- key: linear
+  block_kind: agent_logic
+  title_ru: Линейная логика агента
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 13.86
+    per_unit: 0.0
+    units_included: 0
+- key: branching
+  block_kind: agent_logic
+  title_ru: Ветвящаяся логика
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 18.4
+    per_unit: 0.0
+    units_included: 0
+- key: dialog_memory
+  block_kind: agent_logic
+  title_ru: Диалог с памятью
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 30.19
+    per_unit: 0.0
+    units_included: 0
+- key: multi_agent
+  block_kind: agent_logic
+  title_ru: Мульти-агент
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: n_agents
+  hours:
+    base: 54.0
+    per_unit: 13.5
+    units_included: 2
+- key: tool_calling
+  block_kind: agent_logic
+  title_ru: Вызов инструментов
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: n_tools
+  hours:
+    base: 0.0
+    per_unit: 2.16
+    units_included: 0
+- key: tiny
+  block_kind: knowledge
+  title_ru: База знаний (tiny)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - multilingual
+  volume_param: null
+  hours:
+    base: 8.5
+    per_unit: 0.0
+    units_included: 0
+  profile_link:
+    field: corpus_size
+    value: tiny
+- key: small
+  block_kind: knowledge
+  title_ru: База знаний (small)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - multilingual
+  volume_param: null
+  hours:
+    base: 13.5
+    per_unit: 0.0
+    units_included: 0
+  profile_link:
+    field: corpus_size
+    value: small
+- key: medium
+  block_kind: knowledge
+  title_ru: База знаний (medium)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - multilingual
+  volume_param: null
+  hours:
+    base: 18.2
+    per_unit: 0.0
+    units_included: 0
+  profile_link:
+    field: corpus_size
+    value: medium
+- key: large
+  block_kind: knowledge
+  title_ru: База знаний (large)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - multilingual
+  volume_param: null
+  hours:
+    base: 22.0
+    per_unit: 0.0
+    units_included: 0
+  profile_link:
+    field: corpus_size
+    value: large
+- key: very_large
+  block_kind: knowledge
+  title_ru: База знаний (very_large)
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - multilingual
+  volume_param: n_docs
+  hours:
+    base: 27.5
+    per_unit: 0.0
+    units_included: 0
+  profile_link:
+    field: corpus_size
+    value: very_large
+- key: corpus_ingestion
+  block_kind: knowledge
+  title_ru: Ингест корпуса по форматам
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - multilingual
+  volume_param: n_formats
+  hours:
+    base: 0.0
+    per_unit: 1.88
+    units_included: 0
+    scans_extra: 3.75
+- key: corpus_sync
+  block_kind: knowledge
+  title_ru: Синхронизация корпуса
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - legacy_system
+  volume_param: null
+  hours:
+    tiers:
+      static: 0.0
+      periodic: 3.75
+      live: 7.5
+- key: rules
+  block_kind: matching
+  title_ru: Правила / категории сопоставления
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - multilingual
+  volume_param: n_categories
+  hours:
+    segments:
+    - from: 0
+      to: 5
+      base: 7.2
+      per_unit: 0.0
+    - from: 6
+      to: 15
+      base: 11.2
+      per_unit: 0.0
+    - from: 16
+      to: 30
+      base: 16.0
+      per_unit: 0.0
+    - from: 31
+      to: null
+      base: 20.0
+      per_unit: 0.0
+      matching_extra: true
+- key: sheets
+  block_kind: integrations
+  title_ru: Google Sheets
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 10
+    per_unit: 0.0
+    units_included: 0
+- key: excel
+  block_kind: integrations
+  title_ru: Excel
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 10
+    per_unit: 0.0
+    units_included: 0
+- key: bitrix24
+  block_kind: integrations
+  title_ru: Bitrix24
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 15
+    per_unit: 0.0
+    units_included: 0
+- key: amocrm
+  block_kind: integrations
+  title_ru: amoCRM
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 15
+    per_unit: 0.0
+    units_included: 0
+- key: google_calendar
+  block_kind: integrations
+  title_ru: Google Calendar
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 8
+    per_unit: 0.0
+    units_included: 0
+- key: 1c
+  block_kind: integrations
+  title_ru: 1С
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 25
+    per_unit: 0.0
+    units_included: 0
+- key: telephony
+  block_kind: integrations
+  title_ru: Телефония
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 18.0
+    per_unit: 0.0
+    units_included: 0
+- key: custom_api
+  block_kind: integrations
+  title_ru: Произвольный API
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 10.12
+    per_unit: 0.0
+    units_included: 0
+- key: marketplaces
+  block_kind: integrations
+  title_ru: Маркетплейсы
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 20.0
+    per_unit: 0.0
+    units_included: 0
+- key: telegram_send
+  block_kind: integrations
+  title_ru: Отправка в Telegram
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 6.4
+    per_unit: 0.0
+    units_included: 0
+- key: email_send
+  block_kind: integrations
+  title_ru: Отправка email
+  added_by: llm
+  allowed_reasons:
+  - undocumented_api
+  - legacy_system
+  - fuzzy_rules
+  volume_param: null
+  hours:
+    base: 6.5
+    per_unit: 0.0
+    units_included: 0
+- key: text_reply
+  block_kind: output_channel
+  title_ru: Текстовый ответ
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  volume_param: null
+  hours:
+    base: 7.2
+    per_unit: 0.0
+    units_included: 0
+- key: document_pdf_excel
+  block_kind: output_channel
+  title_ru: Документ PDF/Excel
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  volume_param: null
+  hours:
+    base: 9.0
+    per_unit: 0.0
+    units_included: 0
+- key: crm_write
+  block_kind: output_channel
+  title_ru: Запись в CRM
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  volume_param: null
+  hours:
+    base: 8.0
+    per_unit: 0.0
+    units_included: 0
+- key: email_send
+  block_kind: output_channel
+  title_ru: Исходящий email
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  volume_param: null
+  hours:
+    base: 6.5
+    per_unit: 0.0
+    units_included: 0
+- key: tts_voice
+  block_kind: output_channel
+  title_ru: TTS / голос
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - noisy_input
+  - many_edge_cases
+  volume_param: null
+  hours:
+    base: 37.66
+    per_unit: 0.0
+    units_included: 0
+- key: none
+  block_kind: ui
+  title_ru: Без UI
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 0
+    per_unit: 0.0
+    units_included: 0
+- key: simple_admin
+  block_kind: ui
+  title_ru: Простая админка
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 15
+    per_unit: 0.0
+    units_included: 0
+- key: web_app_roles
+  block_kind: ui
+  title_ru: Веб-приложение с ролями
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 18.9
+    per_unit: 0.0
+    units_included: 0
+- key: dashboard
+  block_kind: ui
+  title_ru: Дашборд
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 23.8
+    per_unit: 0.0
+    units_included: 0
+- key: rich_spa
+  block_kind: ui
+  title_ru: Rich SPA
+  added_by: llm
+  allowed_reasons:
+  - fuzzy_rules
+  - many_edge_cases
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 25.5
+    per_unit: 0.0
+    units_included: 0
+- key: eval_dataset
+  block_kind: quality
+  title_ru: Оценочный датасет
+  added_by: code
+  allowed_reasons: []
+  volume_param: n_examples
+  hours:
+    base: 9.0
+    per_unit: 4.5
+    units_included: 100
+- key: multi_model_crosscheck
+  block_kind: quality
+  title_ru: Кросс-проверка моделями
+  added_by: code
+  allowed_reasons: []
+  volume_param: null
+  hours:
+    base: 9.6
+    per_unit: 0.0
+    units_included: 0
+- key: human_in_loop_flow
+  block_kind: quality
+  title_ru: Human-in-the-loop
+  added_by: code
+  allowed_reasons: []
+  volume_param: null
+  hours:
+    base: 7.2
+    per_unit: 0.0
+    units_included: 0
+- key: pd_ordinary
+  block_kind: pd_measures
+  title_ru: Меры ПД (обычные)
+  added_by: code
+  allowed_reasons: []
+  volume_param: null
+  hours:
+    base: 16
+    per_unit: 0.0
+    units_included: 0
+- key: pd_sensitive
+  block_kind: pd_measures
+  title_ru: Меры ПД (чувствительные)
+  added_by: code
+  allowed_reasons: []
+  volume_param: null
+  hours:
+    base: 40
+    per_unit: 0.0
+    units_included: 0
+- key: biometrics
+  block_kind: pd_measures
+  title_ru: Биометрия
+  added_by: code
+  allowed_reasons: []
+  volume_param: null
+  hours:
+    manual: true
+- key: docker_vps
+  block_kind: deployment
+  title_ru: Docker на VPS
+  added_by: code
+  allowed_reasons:
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 7.2
+    per_unit: 0.0
+    units_included: 0
+- key: client_server
+  block_kind: deployment
+  title_ru: Сервер клиента
+  added_by: code
+  allowed_reasons:
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 16
+    per_unit: 0.0
+    units_included: 0
+- key: gpu_server
+  block_kind: deployment
+  title_ru: GPU-сервер
+  added_by: code
+  allowed_reasons:
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 24
+    per_unit: 0.0
+    units_included: 0
+- key: monitoring_basic
+  block_kind: deployment
+  title_ru: Базовый мониторинг
+  added_by: code
+  allowed_reasons:
+  - legacy_system
+  volume_param: null
+  hours:
+    base: 6
+    per_unit: 0.0
+    units_included: 0

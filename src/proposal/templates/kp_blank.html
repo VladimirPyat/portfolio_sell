@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Предварительное коммерческое предложение{% if meta.lead_id %} — {{ meta.lead_id }}{% endif %}</title>
+  <link rel="stylesheet" href="kp_print.css">
+</head>
+<body>
+{#
+  View-model for EstimateResult → КП (S2b). Numbers and lists = code only.
+  writer.* = short LLM slots (post-checked: no ₽ / «руб» / «час»).
+
+  meta: {date_ru, valid_days, lead_id?, lead_form_url, contacts_telegram?, contacts_email?}
+  writer: {understanding?, solution?}
+  understanding: {task_type_title, ai_scope, simpler_note?, out_of_scope_note?}
+  profile_table: [{label, value}]
+  assumptions: [{text_ru}]
+  client_tech: [{name, verdict, note_ru}]   # accept / alternative / constraint
+  stack_rows: [{layer_title, option_title, rationale_ru, alt_title?}]
+  blocks: [{title_ru, purpose_ru?, items_ru[], empty?}]  # empty unmatched_block
+  risks: [{text_ru}]
+  pd_block: {level, text_ru} | null
+  accuracy_block: {tier, text_ru} | null
+  open_questions: [{text_ru, default_used?, price_effect_ru?}]
+  pricing: {
+    price_min, price_max, weeks_min, weeks_max, rate,
+    min_applied?, manual_review?, confidence?, disclaimer_ru
+  }
+  phases: [{title_ru, share_pct?, note_ru}] | null   # optional payment / delivery phases
+  infra: {deployment_title, notes_ru[]} | null
+  decline: {reason_key, reason_ru, lead_form_url} | null
+  cta: {lead_form_url, label_ru}
+#}
+
+<header class="kp-header">
+  <p class="kp-brand">Предварительное коммерческое предложение</p>
+  <p class="kp-meta">
+    {% if meta.date_ru %}от {{ meta.date_ru }}{% endif %}
+    {% if meta.valid_days %} · ориентир актуален {{ meta.valid_days }} дн.{% endif %}
+    {% if meta.lead_id %} · {{ meta.lead_id }}{% endif %}
+  </p>
+  <p class="kp-badge">Не является офертой</p>
+</header>
+
+{% if decline %}
+<section class="kp-section" id="decline">
+  <h1>По этому запросу мы не готовим оценку</h1>
+  <p>{{ decline.reason_ru }}</p>
+  {% if decline.reason_key == 'not_ai' %}
+  <p class="kp-muted">Мы берём проекты, где ядро — ИИ / LLM / ML на Python или TypeScript.</p>
+  {% elif decline.reason_key == 'stack_not_supported' %}
+  <p class="kp-muted">Заявленный стек или язык выходит за рамки того, что мы сопровождаем.</p>
+  {% elif decline.reason_key == 'illegal' %}
+  <p class="kp-muted">Не берём задачи с нарушением закона или явным вредом.</p>
+  {% endif %}
+  <p><a class="kp-cta" href="{{ decline.lead_form_url }}">Оставить заявку</a> — разберём вручную, если ошиблись в классификации.</p>
+</section>
+
+{% else %}
+
+<section class="kp-section" id="understanding">
+  <h1>Как мы поняли задачу</h1>
+  {% if writer.understanding %}
+  <p class="kp-lead">{{ writer.understanding }}</p>
+  {% endif %}
+  {% if understanding.simpler_note %}
+  <p class="kp-note">{{ understanding.simpler_note }}</p>
+  {% endif %}
+  {% if understanding.out_of_scope_note %}
+  <p class="kp-note">{{ understanding.out_of_scope_note }}</p>
+  {% endif %}
+  {% if profile_table %}
+  <table class="kp-table">
+    <tbody>
+    {% for row in profile_table %}
+      <tr><th>{{ row.label }}</th><td>{{ row.value }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if assumptions %}
+  <h2>Допущения</h2>
+  <ul>
+    {% for a in assumptions %}
+    <li>{{ a.text_ru }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="kp-section" id="solution">
+  <h1>Подход и стек</h1>
+  {% if writer.solution %}
+  <p>{{ writer.solution }}</p>
+  {% endif %}
+  {% if client_tech %}
+  <h2>Технологии из ТЗ</h2>
+  <ul>
+    {% for t in client_tech %}
+    <li>
+      <strong>{{ t.name }}</strong> — {{ t.note_ru }}
+      {% if t.verdict == 'alternative' %}<span class="kp-alt"> (предложим альтернативу)</span>{% endif %}
+      {% if t.verdict == 'constraint' %}<span class="kp-alt"> (ограничение)</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if stack_rows %}
+  <table class="kp-table">
+    <thead><tr><th>Слой</th><th>Вариант</th><th>Почему</th></tr></thead>
+    <tbody>
+    {% for s in stack_rows %}
+      <tr>
+        <td>{{ s.layer_title }}</td>
+        <td>
+          {{ s.option_title }}
+          {% if s.alt_title %}<br><span class="kp-alt">либо: {{ s.alt_title }}</span>{% endif %}
+        </td>
+        <td>{{ s.rationale_ru }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="kp-section" id="stages">
+  <h1>Блоки работ</h1>
+  <ol class="kp-stages">
+  {% for b in blocks %}
+    <li>
+      <h2>{{ b.title_ru }}</h2>
+      {% if b.purpose_ru %}<p>{{ b.purpose_ru }}</p>{% endif %}
+      {% if b.empty %}
+      <p class="kp-muted">Состав уточним на старте — в ориентире заложено минимальное время на согласование.</p>
+      {% elif b.items_ru %}
+      <ul>
+        {% for line in b.items_ru %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+
+{% if pd_block or accuracy_block or risks %}
+<section class="kp-section" id="risks">
+  <h1>Риски и ограничения</h1>
+  {% if pd_block %}
+  <h2>Персональные данные ({{ pd_block.level }})</h2>
+  <p>{{ pd_block.text_ru }}</p>
+  {% endif %}
+  {% if accuracy_block %}
+  <h2>Точность ({{ accuracy_block.tier }})</h2>
+  <p>{{ accuracy_block.text_ru }}</p>
+  {% endif %}
+  {% if risks %}
+  <ul>
+    {% for r in risks %}
+    <li>{{ r.text_ru }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if open_questions %}
+<section class="kp-section" id="questions">
+  <h1>До начала разработки нужно уточнить</h1>
+  <p class="kp-note">Оценка уже посчитана с указанными значениями по умолчанию. Если ответ другой — сумма и срок сдвинутся.</p>
+  <ol>
+  {% for q in open_questions %}
+    <li>
+      {{ q.text_ru }}
+      {% if q.default_used %}<br><span class="kp-muted">Сейчас заложено: {{ q.default_used }}</span>{% endif %}
+      {% if q.price_effect_ru %}<br><span class="kp-muted">{{ q.price_effect_ru }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="kp-section" id="price">
+  <h1>Ориентир по стоимости и срокам</h1>
+  {% if pricing.manual_review %}
+  <p class="kp-note">Часть работ требует ручной оценки (нестандартный объём или дообучение моделей). Цифры ниже — нижняя граница до уточнения.</p>
+  {% endif %}
+  <p class="kp-price">
+    <strong>{{ pricing.price_min }} – {{ pricing.price_max }} ₽</strong>
+    · {{ pricing.weeks_min }}–{{ pricing.weeks_max }} нед. после согласования ТЗ
+  </p>
+  <ul class="kp-muted">
+    <li>Ставка ориентира {{ pricing.rate }} ₽/ч; в срок не входят подготовка ТЗ до договора и правки после приёмки (они учтены в сумме).</li>
+    {% if pricing.min_applied %}
+    <li>Применена минимальная стоимость проекта.</li>
+    {% endif %}
+    {% if pricing.confidence == 'low' %}
+    <li>Уверенность в ориентире ниже обычной — мало пересечений с похожими задачами или неполный состав работ.</li>
+    {% endif %}
+    <li>{{ pricing.disclaimer_ru }}</li>
+  </ul>
+  {% if phases %}
+  <h2>Этапы</h2>
+  <ol>
+    {% for p in phases %}
+    <li>
+      {{ p.title_ru }}{% if p.share_pct %} — около {{ p.share_pct }}%{% endif %}
+      {% if p.note_ru %}<br><span class="kp-muted">{{ p.note_ru }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+
+{% if infra %}
+<section class="kp-section" id="infra">
+  <h1>Инфраструктура</h1>
+  <p>{{ infra.deployment_title }}</p>
+  {% if infra.notes_ru %}
+  <ul>
+    {% for n in infra.notes_ru %}
+    <li>{{ n }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="kp-section" id="cta">
+  <h1>Следующий шаг</h1>
+  <p>Если ориентир подходит — оставьте заявку, разберём кейс детально и зафиксируем ТЗ.</p>
+  <p>
+    <a class="kp-cta" href="{{ cta.lead_form_url }}">{{ cta.label_ru }}</a>
+    {% if meta.contacts_telegram %} · <a href="{{ meta.contacts_telegram }}">Telegram</a>{% endif %}
+    {% if meta.contacts_email %} · <a href="mailto:{{ meta.contacts_email }}">Email</a>{% endif %}
+  </p>
+</section>
+
+{% endif %}
+
+<footer class="kp-footer">
+  <p>Документ сформирован автоматически по тексту ТЗ. Источники рыночных ориентиров и внутренние базы заказов в тексте не раскрываются. Контакты и персональные данные в чат и в эту оценку не передаются — только через форму заявки.</p>
+</footer>
+</body>
+</html>

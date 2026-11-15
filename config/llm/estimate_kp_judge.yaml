@@ -1,0 +1,10 @@
+# Eval-only KP judge: redacted TZ + rendered KP → scores. Never used in site runtime.
+task: estimate_kp_judge
+provider: qwen
+model: qwen-plus
+temperature: 0
+retries: 2
+timeout_s: 90
+max_tokens: 1500
+response_format: json_object
+prompt: estimate_kp_judge_v1.md

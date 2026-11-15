@@ -76,13 +76,27 @@
 
 Автогейты: offline `scripts/dev/check.sh`, live smoke `scripts/dev/test_live.sh`, eval `scripts/estimator/live_batch.sh eval-run` — отчёт [`agent_docs/reports/test_stage_2a.md`](../agent_docs/reports/test_stage_2a.md). Ниже — HITL владельца.
 
-- [ ] Прогнать CLI на 2–3 своих ТЗ: `scripts/estimator/estimate.sh --tz <file>` (нужен ключ провайдера); проверить статус, вилку часов/цены/недель, флаги, вопросы
+- [ ] Прогнать CLI на 2–3 своих ТЗ: `uv run --locked python -m dev.eval estimate --tz <file> --kp-text-out /tmp/kp.txt` (нужен ключ провайдера); проверить статус, `price_ru`/`term_ru`, КП без таблицы часов, флаги, вопросы (≤6)
 - [ ] Нецелевой ТЗ (сайт без ИИ / «только на C++») → `declined`, без цены
+- [ ] Прогнать judge: `uv run --locked python -m dev.eval kp-judge --tz-list tests/fixtures/estimator/kp_samples` (live) и просмотреть `data/eval/results/kp_judge/<run_id>/summary.json`
 - [ ] Прочитать eval-отчёт `data/eval/results/estimator/<run_id>/report.md` (агрегаты; без текстов CSV): PD recall, false positives, stability, band share по категориям
-- [ ] Решить калибровку: `rate` / `k_agent` и/или нормы семейств в `config/pricing/` (сейчас цены в среднем ~3× `budget_max` на prelabel-метках)
+- [ ] Решить калибровку юнитов / `rate_classes` в `config/pricing/units.yaml` + `rates.yaml` (legacy `k_agent` только для `--pipeline legacy`)
 - [ ] Проверить / поправить `data/eval/work/estimator/labels_review.csv` (`*_owner`; пусто = принять prelabel), затем `uv run --locked python -m dev.eval review-import` и повторный eval при необходимости
 - [ ] ✅ по `config/estimator/stack_catalog.yaml` (сейчас research draft)
 - [ ] Убедиться, что в ответе CLI / отчёте нет названий, URL и описаний из базы аналогов
+
+## S2a_v2 — composer + KpDocument + KP judge
+
+Автогейты: offline `scripts/dev/check.sh`, live smoke + judge — отчёт [`agent_docs/reports/test_stage_2a_v2.md`](../agent_docs/reports/test_stage_2a_v2.md). Ниже — HITL владельца (Phase 1).
+
+- [ ] Прогнать CLI на своём ТЗ (composer по умолчанию):  
+  `uv run --locked python -m dev.eval estimate --tz <file> --kp-out /tmp/kp.json --kp-text-out /tmp/kp.txt`  
+  Проверить: статус `estimated`/`declined`, непустые `price_ru`/`term_ru`, КП без таблицы часов по юнитам, `KpDocument` в JSON валиден
+- [ ] Открыть `/tmp/kp.txt` и глазами проверить читаемость §1–§5; при пустых рисках нет §4
+- [ ] Образцы a/b/c: `uv run --locked python -m dev.eval estimate --tz tests/fixtures/estimator/kp_samples/a/tz.md --pipeline composer --kp-text-out /tmp/a.txt` (и b, c)
+- [ ] Live judge: `uv run --locked python -m dev.eval kp-judge --tz-list tests/fixtures/estimator/kp_samples` → смотреть `data/eval/results/kp_judge/<run_id>/summary.json` (scores + короткие comments; без сырых ПД)
+- [ ] Нецелевой ТЗ (сайт без ИИ / «только на C++») → `declined`, без цены и без КП
+- [ ] Убедиться, что в КП / judge-артефактах нет таблицы часов, `rate_class`, строк аналогов из CSV
 
 ## S2 / S2b — оценка ТЗ и КП (после API / виджета)
 

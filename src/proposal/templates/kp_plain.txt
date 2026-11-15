@@ -1,0 +1,22 @@
+{# Plain-text КП / table-row mode (output_format=plain_text). One block per section; no HTML. #}
+{% if decline %}
+ОТКАЗ: {{ decline.reason_ru }}
+CTA: {{ decline.lead_form_url }}
+{% else %}
+{{ writer.understanding or understanding.task_type_title }}
+{% if understanding.simpler_note %}Замечание: {{ understanding.simpler_note }}
+{% endif %}
+Стек: {% for s in stack_rows %}{{ s.layer_title }}={{ s.option_title }}{% if s.alt_title %} / {{ s.alt_title }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+
+Блоки:
+{% for b in blocks %}- {{ b.title_ru }}{% if b.purpose_ru %}: {{ b.purpose_ru }}{% endif %}{% if b.empty %} (уточнить){% endif %}
+{% endfor %}
+{% if open_questions %}
+Уточнить:
+{% for q in open_questions %}- {{ q.text_ru }}{% if q.default_used %} [по умолчанию: {{ q.default_used }}]{% endif %}
+{% endfor %}
+{% endif %}
+Ориентир: {{ pricing.price_min }}–{{ pricing.price_max }} ₽; {{ pricing.weeks_min }}–{{ pricing.weeks_max }} нед.{% if pricing.min_applied %} (мин. цена){% endif %}{% if pricing.manual_review %} (часть — вручную){% endif %}
+
+CTA: {{ cta.lead_form_url }}
+{% endif %}

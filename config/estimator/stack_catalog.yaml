@@ -1,0 +1,591 @@
+# status: draft — owner review pending
+# Stage 2a part 1 research draft. First matching entry per (block_kind, item_key) wins.
+# when keys: deployment, load_level, pd_level, latency_tier, accuracy_tier,
+#            retrieval_size, interface_final, rules_clarity, task_types.primary
+version: 1
+
+rationales:
+  in_prompt_small_corpus: "База знаний небольшая — помещаем её в контекст модели, отдельная векторная база не нужна."
+  pgvector_small: "Небольшой корпус и уже есть PostgreSQL — достаточно pgvector без отдельного Qdrant."
+  llamaindex_qdrant: "Объём документов требует индекс и гибридный поиск — LlamaIndex + Qdrant."
+  classic_nlp_enough: "Правила и классы относительно ясные — классический NLP дешевле и стабильнее LLM."
+  llm_if_fuzzy: "Правила размытые или мало разметки — классификация через LLM по API."
+  rubert_local: "Нужна быстрая локальная классификация по-русски — компактная модель rubert-tiny."
+  fastapi_default: "Стандартный HTTP/API-вход на FastAPI."
+  aiogram_telegram: "Telegram-бот на aiogram 3 — актуальный async-стек."
+  max_bot_api: "Канал MAX — официальный Bot API (HTTPS webhook)."
+  vk_bot_api: "Чат-бот сообщества ВКонтакте — Callback / Long Poll API."
+  whatsapp_cloud: "WhatsApp Business Cloud API (Meta)."
+  email_imap: "Вход по почте через IMAP."
+  site_widget: "Виджет на сайте: FastAPI + лёгкий фронт."
+  voice_sip: "Голосовой вход по SIP с мостом в STT."
+  site_parsing: "Сбор данных с сайтов HTTP-клиентом и парсером."
+  llm_extract: "Извлечение полей и генерация текста через LLM с JSON/tool mode."
+  tesseract_printed: "Чистые сканы печатного текста — Tesseract на CPU."
+  paddle_ocr: "Фото, сложная вёрстка или мультиязычность — PaddleOCR."
+  ocr_handwritten_combo: "Рукопись и сложные сканы — комбинация OCR-моделей / VLM."
+  ocr_tables: "Таблицы и формы — PaddleOCR Structure или документный VLM."
+  gigaam_asr: "Русская речь on-prem/CPU — GigaAM."
+  cloud_asr_ru: "Облачное распознавание речи в РФ — SpeechKit или SaluteSpeech."
+  whisper_multilingual: "Нужны многие языки или уже есть GPU — faster-whisper."
+  diarization_wespeaker: "Диаризация спикеров — WeSpeaker / pyannote-стек рядом с ASR."
+  yolo_vision: "Детекция и кроп объектов — YOLO/ONNX (с учётом лицензии)."
+  vlm_vision: "Открытый словарь / сложные кадры — VLM."
+  cv_finetune: "Дообучение CV-модели — отдельный датасет и цикл обучения."
+  plain_pipeline: "Линейный сценарий — обычный Python-пайплайн без графа."
+  branching_fsm: "Ветвления — код и FSM, без тяжёлой оркестрации."
+  langgraph_memory: "Память диалога / циклы / HITL — LangGraph."
+  langgraph_multi: "Несколько агентов с общим состоянием — LangGraph."
+  tool_calling_openai: "Вызов инструментов через OpenAI-compatible tool calling."
+  corpus_parsers: "Разбор PDF/DOCX/сканов в текст для индекса."
+  corpus_sync_job: "Периодическая или live-синхронизация корпуса."
+  matching_rapidfuzz: "Нечёткий матчинг по каталогу — правила + rapidfuzz."
+  matching_embeddings: "Семантический подбор аналогов — эмбеддинги."
+  sheets_excel: "Интеграция с таблицами Google Sheets / Excel."
+  crm_rest: "Интеграция с CRM по официальному REST."
+  calendar_google: "Google Calendar API."
+  onec_exchange: "Обмен с 1С по HTTP/файлам (без разработки внутри 1С)."
+  telephony_bridge: "Интеграция с телефонией (AMI/API провайдера)."
+  custom_httpx: "Клиентский HTTP API на httpx."
+  marketplace_api: "API маркетплейса."
+  messenger_send: "Исходящие в мессенджер тем же Bot SDK."
+  smtp_send: "Исходящая почта SMTP."
+  text_reply: "Текстовый ответ в канал пользователя."
+  docs_pdf_excel: "Выгрузка PDF/Excel-отчётов."
+  crm_write: "Запись результата обратно в CRM."
+  tts_ru: "Синтез речи — Silero локально или облачный TTS РФ."
+  ui_none: "Отдельный UI не нужен — только API/бот."
+  jinja_admin: "Простая админка — Jinja2-шаблоны."
+  jinja_htmx: "Роли и лёгкий интерактив — Jinja2 + HTMX."
+  dashboard_server: "Дашборд на серверных шаблонах и графиках."
+  react_next_ts: "Богатый веб-клиент — React/Next.js на TypeScript."
+  eval_set: "Набор эталонных примеров и регрессионные прогоны."
+  crosscheck_models: "Критичная точность — перекрёстная проверка второй моделью."
+  hitl_queue: "Человек проверяет спорные ответы перед действием."
+  pd_ordinary_ru: "Обычные ПДн — размещение и модели в российском контуре."
+  pd_sensitive_onprem: "Чувствительные ПДн — on-prem, без передачи внешним LLM."
+  biometrics_manual: "Биометрия — ручная проработка контура (не автооценка)."
+  docker_vps: "Деплой Docker Compose на VPS."
+  client_server: "Установка на сервер заказчика."
+  gpu_vllm: "Локальный GPU-сервер инференса — vLLM."
+  monitoring_basic: "Базовый мониторинг доступности и логов."
+  rag_not_needed_tiny: "Для горсти документов векторная БД не нужна — достаточно контекста модели."
+  langchain_overkill: "LangChain как «обязательный» слой обычно избыточен — OpenAI-compatible клиент и явный пайплайн."
+  crewai_alt_langgraph: "CrewAI удобен для прототипа; для продакшена с циклами и HITL — LangGraph или явный код."
+  autogen_maintenance: "AutoGen в режиме сопровождения — для новых проектов не предлагаем."
+  lang_not_supported: "Требование языка вне Python/TypeScript — вне профиля (gate)."
+
+entries:
+  # ---- input_channel ----
+  - block_kind: input_channel
+    item_key: http_webhook
+    when: {}
+    options:
+      - {stack_key: fastapi_webhook, title_ru: "FastAPI (HTTP/webhook)", rationale_key: fastapi_default}
+
+  - block_kind: input_channel
+    item_key: telegram_bot
+    when: {}
+    options:
+      - {stack_key: aiogram_telegram, title_ru: "aiogram 3 (Telegram Bot API)", rationale_key: aiogram_telegram}
+
+  - block_kind: input_channel
+    item_key: max_bot
+    when: {}
+    options:
+      - {stack_key: max_bot_http, title_ru: "MAX Bot API (HTTPS webhook)", rationale_key: max_bot_api}
+
+  - block_kind: input_channel
+    item_key: vk_bot
+    when: {}
+    options:
+      - {stack_key: vk_callback_bot, title_ru: "VK Callback / Long Poll API", rationale_key: vk_bot_api}
+
+  - block_kind: input_channel
+    item_key: whatsapp
+    when: {}
+    options:
+      - {stack_key: whatsapp_cloud_api, title_ru: "WhatsApp Business Cloud API", rationale_key: whatsapp_cloud}
+
+  - block_kind: input_channel
+    item_key: email_imap
+    when: {}
+    options:
+      - {stack_key: email_imap_smtp, title_ru: "IMAP-почта", rationale_key: email_imap}
+
+  - block_kind: input_channel
+    item_key: site_widget
+    when: {}
+    options:
+      - {stack_key: site_widget_fastapi, title_ru: "Виджет сайта на FastAPI", rationale_key: site_widget}
+
+  - block_kind: input_channel
+    item_key: voice_sip
+    when: {}
+    options:
+      - {stack_key: voice_sip_asterisk, title_ru: "SIP-мост (Asterisk/FreeSWITCH) → STT", rationale_key: voice_sip}
+
+  - block_kind: input_channel
+    item_key: site_parsing
+    when: {}
+    options:
+      - {stack_key: site_parsing_httpx, title_ru: "HTTP-парсинг (httpx + парсер HTML)", rationale_key: site_parsing}
+
+  # ---- understanding ----
+  - block_kind: understanding
+    item_key: classify_binary
+    when: {rules_clarity: clear}
+    options:
+      - {stack_key: sklearn_classic, title_ru: "Классический NLP (scikit-learn)", rationale_key: classic_nlp_enough}
+      - {stack_key: llm_api_classify, title_ru: "LLM по API", rationale_key: llm_if_fuzzy}
+
+  - block_kind: understanding
+    item_key: classify_binary
+    when: {rules_clarity: [fuzzy, unknown]}
+    options:
+      - {stack_key: llm_api_classify, title_ru: "LLM по API", rationale_key: llm_if_fuzzy}
+      - {stack_key: rubert_tiny_classify, title_ru: "Локальный rubert-tiny (после разметки)", rationale_key: rubert_local}
+
+  - block_kind: understanding
+    item_key: classify_binary
+    when: {}
+    options:
+      - {stack_key: llm_api_classify, title_ru: "LLM по API", rationale_key: llm_if_fuzzy}
+      - {stack_key: sklearn_classic, title_ru: "Классический NLP (scikit-learn)", rationale_key: classic_nlp_enough}
+
+  - block_kind: understanding
+    item_key: classify_multi
+    when: {rules_clarity: clear}
+    options:
+      - {stack_key: sklearn_classic, title_ru: "Классический NLP (scikit-learn)", rationale_key: classic_nlp_enough}
+      - {stack_key: llm_api_classify, title_ru: "LLM по API", rationale_key: llm_if_fuzzy}
+
+  - block_kind: understanding
+    item_key: classify_multi
+    when: {}
+    options:
+      - {stack_key: llm_api_classify, title_ru: "LLM по API", rationale_key: llm_if_fuzzy}
+      - {stack_key: rubert_tiny_classify, title_ru: "Локальный rubert-tiny (после разметки)", rationale_key: rubert_local}
+
+  - block_kind: understanding
+    item_key: extract_fields
+    when: {}
+    options:
+      - {stack_key: llm_api_extract, title_ru: "LLM-извлечение полей (JSON/tool mode)", rationale_key: llm_extract}
+
+  - block_kind: understanding
+    item_key: llm_generation
+    when: {}
+    options:
+      - {stack_key: llm_api_generate, title_ru: "Генерация текста LLM по API / локально", rationale_key: llm_extract}
+
+  - block_kind: understanding
+    item_key: ocr_printed
+    when: {deployment: [on_prem_cpu, on_prem_gpu], pd_level: [sensitive]}
+    options:
+      - {stack_key: tesseract_ocr, title_ru: "Tesseract (локально)", rationale_key: tesseract_printed}
+      - {stack_key: paddleocr, title_ru: "PaddleOCR (локально)", rationale_key: paddle_ocr}
+
+  - block_kind: understanding
+    item_key: ocr_printed
+    when: {}
+    options:
+      - {stack_key: tesseract_ocr, title_ru: "Tesseract", rationale_key: tesseract_printed}
+      - {stack_key: paddleocr, title_ru: "PaddleOCR", rationale_key: paddle_ocr}
+
+  - block_kind: understanding
+    item_key: ocr_handwritten
+    when: {}
+    options:
+      - {stack_key: ocr_handwritten_stack, title_ru: "OCR рукописи (PaddleOCR / спец. модели / VLM)", rationale_key: ocr_handwritten_combo}
+
+  - block_kind: understanding
+    item_key: ocr_tables_forms
+    when: {}
+    options:
+      - {stack_key: paddle_structure, title_ru: "PaddleOCR Structure / документный VLM", rationale_key: ocr_tables}
+
+  - block_kind: understanding
+    item_key: stt_basic
+    when: {deployment: [ru_cloud, cloud], pd_level: [none, ordinary]}
+    options:
+      - {stack_key: yandex_speechkit, title_ru: "Yandex SpeechKit / SaluteSpeech", rationale_key: cloud_asr_ru}
+      - {stack_key: gigaam_asr, title_ru: "GigaAM (свой сервер)", rationale_key: gigaam_asr}
+
+  - block_kind: understanding
+    item_key: stt_basic
+    when: {deployment: [on_prem_cpu, on_prem_gpu]}
+    options:
+      - {stack_key: gigaam_asr, title_ru: "GigaAM (локально)", rationale_key: gigaam_asr}
+      - {stack_key: faster_whisper, title_ru: "faster-whisper (мультиязычность / GPU)", rationale_key: whisper_multilingual}
+
+  - block_kind: understanding
+    item_key: stt_basic
+    when: {}
+    options:
+      - {stack_key: gigaam_asr, title_ru: "GigaAM", rationale_key: gigaam_asr}
+      - {stack_key: yandex_speechkit, title_ru: "Yandex SpeechKit / SaluteSpeech", rationale_key: cloud_asr_ru}
+
+  - block_kind: understanding
+    item_key: stt_diarization
+    when: {}
+    options:
+      - {stack_key: gigaam_wespeaker, title_ru: "GigaAM + WeSpeaker (диаризация)", rationale_key: diarization_wespeaker}
+      - {stack_key: cloud_asr_diarize, title_ru: "Облачный ASR с диаризацией (РФ)", rationale_key: cloud_asr_ru}
+
+  - block_kind: understanding
+    item_key: vision
+    when: {latency_tier: realtime_vision, deployment: on_prem_gpu}
+    options:
+      - {stack_key: yolo_onnx, title_ru: "YOLO/ONNX (детекция кадров)", rationale_key: yolo_vision}
+      - {stack_key: vlm_vision, title_ru: "VLM для сложных кадров", rationale_key: vlm_vision}
+
+  - block_kind: understanding
+    item_key: vision
+    when: {}
+    options:
+      - {stack_key: yolo_onnx, title_ru: "YOLO/ONNX + OpenCV", rationale_key: yolo_vision}
+      - {stack_key: vlm_vision, title_ru: "VLM (открытый словарь)", rationale_key: vlm_vision}
+
+  - block_kind: understanding
+    item_key: cv_finetune
+    when: {}
+    options:
+      - {stack_key: cv_finetune_loop, title_ru: "Дообучение CV-модели (датасет + обучение)", rationale_key: cv_finetune}
+
+  # ---- agent_logic ----
+  - block_kind: agent_logic
+    item_key: linear
+    when: {}
+    options:
+      - {stack_key: plain_pipeline, title_ru: "Линейный Python-пайплайн", rationale_key: plain_pipeline}
+
+  - block_kind: agent_logic
+    item_key: branching
+    when: {}
+    options:
+      - {stack_key: branching_code, title_ru: "Ветвления в коде / FSM", rationale_key: branching_fsm}
+
+  - block_kind: agent_logic
+    item_key: dialog_memory
+    when: {}
+    options:
+      - {stack_key: langgraph, title_ru: "LangGraph (состояние и память диалога)", rationale_key: langgraph_memory}
+      - {stack_key: branching_code, title_ru: "FSM + хранение истории в БД", rationale_key: branching_fsm}
+
+  - block_kind: agent_logic
+    item_key: multi_agent
+    when: {}
+    options:
+      - {stack_key: langgraph, title_ru: "LangGraph (несколько узлов/агентов)", rationale_key: langgraph_multi}
+
+  - block_kind: agent_logic
+    item_key: tool_calling
+    when: {}
+    options:
+      - {stack_key: openai_tools_pipeline, title_ru: "Tool calling (OpenAI-compatible API)", rationale_key: tool_calling_openai}
+
+  # ---- knowledge ----
+  - block_kind: knowledge
+    item_key: tiny
+    when: {}
+    options:
+      - {stack_key: in_prompt_context, title_ru: "Контекст модели (без векторной БД)", rationale_key: in_prompt_small_corpus}
+
+  - block_kind: knowledge
+    item_key: small
+    when: {}
+    options:
+      - {stack_key: simple_index_pgvector, title_ru: "Простой индекс (PostgreSQL + pgvector)", rationale_key: pgvector_small}
+      - {stack_key: in_prompt_context, title_ru: "Контекст модели, если файлов мало", rationale_key: in_prompt_small_corpus}
+
+  - block_kind: knowledge
+    item_key: medium
+    when: {}
+    options:
+      - {stack_key: llamaindex_qdrant, title_ru: "LlamaIndex + Qdrant", rationale_key: llamaindex_qdrant}
+
+  - block_kind: knowledge
+    item_key: large
+    when: {}
+    options:
+      - {stack_key: llamaindex_qdrant, title_ru: "LlamaIndex + Qdrant (гибридный поиск)", rationale_key: llamaindex_qdrant}
+
+  - block_kind: knowledge
+    item_key: very_large
+    when: {}
+    options:
+      - {stack_key: llamaindex_qdrant, title_ru: "LlamaIndex + Qdrant (масштаб + фильтры)", rationale_key: llamaindex_qdrant}
+
+  - block_kind: knowledge
+    item_key: corpus_ingestion
+    when: {}
+    options:
+      - {stack_key: corpus_ingest_parsers, title_ru: "Парсеры документов + OCR при сканах", rationale_key: corpus_parsers}
+
+  - block_kind: knowledge
+    item_key: corpus_sync
+    when: {}
+    options:
+      - {stack_key: corpus_sync_jobs, title_ru: "Фоновая синхронизация корпуса", rationale_key: corpus_sync_job}
+
+  # ---- matching ----
+  - block_kind: matching
+    item_key: rules
+    when: {}
+    options:
+      - {stack_key: rules_rapidfuzz, title_ru: "Правила + rapidfuzz / SQL-фильтры", rationale_key: matching_rapidfuzz}
+      - {stack_key: embedding_match, title_ru: "Семантический матчинг эмбеддингами", rationale_key: matching_embeddings}
+
+  # ---- integrations ----
+  - block_kind: integrations
+    item_key: sheets
+    when: {}
+    options:
+      - {stack_key: sheets_gspread, title_ru: "Google Sheets API", rationale_key: sheets_excel}
+
+  - block_kind: integrations
+    item_key: excel
+    when: {}
+    options:
+      - {stack_key: excel_openpyxl, title_ru: "Excel (openpyxl)", rationale_key: sheets_excel}
+
+  - block_kind: integrations
+    item_key: bitrix24
+    when: {}
+    options:
+      - {stack_key: bitrix24_rest, title_ru: "Bitrix24 REST", rationale_key: crm_rest}
+
+  - block_kind: integrations
+    item_key: amocrm
+    when: {}
+    options:
+      - {stack_key: amocrm_api, title_ru: "amoCRM API", rationale_key: crm_rest}
+
+  - block_kind: integrations
+    item_key: google_calendar
+    when: {}
+    options:
+      - {stack_key: google_calendar_api, title_ru: "Google Calendar API", rationale_key: calendar_google}
+
+  - block_kind: integrations
+    item_key: 1c
+    when: {}
+    options:
+      - {stack_key: onec_http_exchange, title_ru: "Обмен с 1С (HTTP/файлы)", rationale_key: onec_exchange}
+
+  - block_kind: integrations
+    item_key: telephony
+    when: {}
+    options:
+      - {stack_key: telephony_ami_sip, title_ru: "Телефония (AMI/API провайдера)", rationale_key: telephony_bridge}
+
+  - block_kind: integrations
+    item_key: custom_api
+    when: {}
+    options:
+      - {stack_key: httpx_custom_api, title_ru: "Кастомный HTTP API (httpx)", rationale_key: custom_httpx}
+
+  - block_kind: integrations
+    item_key: marketplaces
+    when: {}
+    options:
+      - {stack_key: marketplace_api, title_ru: "API маркетплейса", rationale_key: marketplace_api}
+
+  - block_kind: integrations
+    item_key: telegram_send
+    when: {}
+    options:
+      - {stack_key: aiogram_send, title_ru: "Исходящие Telegram (aiogram)", rationale_key: messenger_send}
+
+  - block_kind: integrations
+    item_key: email_send
+    when: {}
+    options:
+      - {stack_key: smtp_send, title_ru: "SMTP-отправка почты", rationale_key: smtp_send}
+
+  # ---- output_channel ----
+  - block_kind: output_channel
+    item_key: text_reply
+    when: {}
+    options:
+      - {stack_key: text_reply_channel, title_ru: "Текстовый ответ в канал", rationale_key: text_reply}
+
+  - block_kind: output_channel
+    item_key: document_pdf_excel
+    when: {}
+    options:
+      - {stack_key: report_pdf_excel, title_ru: "Генерация PDF/Excel", rationale_key: docs_pdf_excel}
+
+  - block_kind: output_channel
+    item_key: crm_write
+    when: {}
+    options:
+      - {stack_key: crm_writeback, title_ru: "Запись в CRM", rationale_key: crm_write}
+
+  - block_kind: output_channel
+    item_key: email_send
+    when: {}
+    options:
+      - {stack_key: smtp_send, title_ru: "Исходящее письмо (SMTP)", rationale_key: smtp_send}
+
+  - block_kind: output_channel
+    item_key: tts_voice
+    when: {deployment: [on_prem_cpu, on_prem_gpu]}
+    options:
+      - {stack_key: silero_tts, title_ru: "Silero TTS (локально)", rationale_key: tts_ru}
+
+  - block_kind: output_channel
+    item_key: tts_voice
+    when: {}
+    options:
+      - {stack_key: cloud_tts_ru, title_ru: "Облачный TTS РФ (SpeechKit / SaluteSpeech)", rationale_key: tts_ru}
+      - {stack_key: silero_tts, title_ru: "Silero TTS", rationale_key: tts_ru}
+
+  # ---- ui ----
+  - block_kind: ui
+    item_key: none
+    when: {}
+    options:
+      - {stack_key: ui_none, title_ru: "Без отдельного UI", rationale_key: ui_none}
+
+  - block_kind: ui
+    item_key: simple_admin
+    when: {}
+    options:
+      - {stack_key: jinja_admin, title_ru: "Админка на Jinja2", rationale_key: jinja_admin}
+
+  - block_kind: ui
+    item_key: web_app_roles
+    when: {}
+    options:
+      - {stack_key: jinja_htmx, title_ru: "Веб с ролями: Jinja2 + HTMX", rationale_key: jinja_htmx}
+
+  - block_kind: ui
+    item_key: dashboard
+    when: {}
+    options:
+      - {stack_key: charts_server, title_ru: "Дашборд на серверных шаблонах", rationale_key: dashboard_server}
+      - {stack_key: jinja_htmx, title_ru: "Jinja2 + HTMX", rationale_key: jinja_htmx}
+
+  - block_kind: ui
+    item_key: rich_spa
+    when: {interface_final: rich_web_app}
+    options:
+      - {stack_key: react_next_ts, title_ru: "React / Next.js (TypeScript)", rationale_key: react_next_ts}
+
+  - block_kind: ui
+    item_key: rich_spa
+    when: {}
+    options:
+      - {stack_key: react_next_ts, title_ru: "React / Next.js (TypeScript)", rationale_key: react_next_ts}
+
+  # ---- quality ----
+  - block_kind: quality
+    item_key: eval_dataset
+    when: {}
+    options:
+      - {stack_key: eval_dataset_pytest, title_ru: "Eval-набор и регрессионные прогоны", rationale_key: eval_set}
+
+  - block_kind: quality
+    item_key: multi_model_crosscheck
+    when: {}
+    options:
+      - {stack_key: multi_model_crosscheck, title_ru: "Перекрёстная проверка второй моделью", rationale_key: crosscheck_models}
+
+  - block_kind: quality
+    item_key: human_in_loop_flow
+    when: {}
+    options:
+      - {stack_key: hitl_review_queue, title_ru: "Очередь ручной проверки", rationale_key: hitl_queue}
+
+  # ---- pd_measures ----
+  - block_kind: pd_measures
+    item_key: pd_ordinary
+    when: {}
+    options:
+      - {stack_key: pd_mask_ru_cloud, title_ru: "РФ-контур + меры для обычных ПДн", rationale_key: pd_ordinary_ru}
+
+  - block_kind: pd_measures
+    item_key: pd_sensitive
+    when: {}
+    options:
+      - {stack_key: pd_onprem_encrypt, title_ru: "On-prem и усиленные меры для чувствительных ПДн", rationale_key: pd_sensitive_onprem}
+
+  - block_kind: pd_measures
+    item_key: biometrics
+    when: {}
+    options:
+      - {stack_key: biometrics_manual, title_ru: "Биометрия — ручная проработка", rationale_key: biometrics_manual}
+
+  # ---- deployment ----
+  - block_kind: deployment
+    item_key: docker_vps
+    when: {}
+    options:
+      - {stack_key: docker_compose_vps, title_ru: "Docker Compose на VPS", rationale_key: docker_vps}
+
+  - block_kind: deployment
+    item_key: client_server
+    when: {}
+    options:
+      - {stack_key: client_server_install, title_ru: "Установка на сервер заказчика", rationale_key: client_server}
+
+  - block_kind: deployment
+    item_key: gpu_server
+    when: {deployment: on_prem_gpu}
+    options:
+      - {stack_key: gpu_server_vllm, title_ru: "GPU-сервер с vLLM", rationale_key: gpu_vllm}
+
+  - block_kind: deployment
+    item_key: gpu_server
+    when: {}
+    options:
+      - {stack_key: gpu_server_vllm, title_ru: "GPU-сервер с vLLM (только при on_prem_gpu)", rationale_key: gpu_vllm}
+
+  - block_kind: deployment
+    item_key: monitoring_basic
+    when: {}
+    options:
+      - {stack_key: monitoring_basic, title_ru: "Базовый мониторинг (uptime + логи)", rationale_key: monitoring_basic}
+
+client_tech:
+  - pattern: [rag, "векторн", "vector db", "vector database", qdrant, chromadb, "chroma"]
+    when: {retrieval_size: tiny}
+    verdict: alternative
+    note_key: rag_not_needed_tiny
+
+  - pattern: [langchain]
+    when: {}
+    verdict: alternative
+    note_key: langchain_overkill
+
+  - pattern: [crewai]
+    when: {}
+    verdict: alternative
+    note_key: crewai_alt_langgraph
+
+  - pattern: [autogen, "auto-gen", "auto gen"]
+    when: {}
+    verdict: alternative
+    note_key: autogen_maintenance
+
+  - pattern: [langgraph]
+    when: {}
+    verdict: accept
+    note_key: langgraph_memory
+
+  - pattern: [llamaindex, "llama index"]
+    when: {retrieval_size: [medium, large, very_large]}
+    verdict: accept
+    note_key: llamaindex_qdrant
+
+  - pattern: [llamaindex, "llama index"]
+    when: {retrieval_size: tiny}
+    verdict: alternative
+    note_key: rag_not_needed_tiny
+
+  - pattern: [php, java, csharp, "c#", cpp, "c++", "1c", golang, go, ruby, rust]
+    when: {}
+    verdict: constraint
+    note_key: lang_not_supported

@@ -1,0 +1,64 @@
+# EST-002: caps / code-added units / composer limits (injected into pure functions).
+version: 1
+llm_extra_cap: 2
+free_compose_cap: 8
+max_channels: 2
+max_integrations: 3
+code_added_units:
+  pd_ordinary: pd_measures_ordinary
+  pd_sensitive: pd_measures_sensitive
+  deploy_cloud: deploy_cloud
+  deploy_ru_cloud: deploy_ru_cloud
+  deploy_on_prem: deploy_on_prem
+  deploy_gpu: deploy_gpu
+  admin_ui_simple: admin_ui_simple
+  admin_ui_web_app: admin_ui_web_app
+  multilingual: multilingual
+deploy_by_deployment:
+  cloud: deploy_cloud
+  ru_cloud: deploy_ru_cloud
+  on_prem: deploy_on_prem
+  on_prem_cpu: deploy_on_prem
+  on_prem_gpu: deploy_gpu
+ui_by_interface:
+  none_api_batch: null
+  messenger_bot: null
+  web_widget: null
+  simple_web: admin_ui_simple
+  rich_web_app: admin_ui_web_app
+  mobile_app: admin_ui_web_app
+  inside_client_system: admin_ui_simple
+channel_by_name:
+  telegram: channel_telegram
+  max: channel_max
+  vk: channel_vk
+  whatsapp: channel_whatsapp
+  widget: channel_widget
+  email: channel_email
+  api: channel_api
+  upload: channel_upload
+  sip: channel_sip
+integration_by_name:
+  crm: integration_amo
+  amo: integration_amo
+  b24: integration_b24
+  "1c": integration_1c
+  sheets: integration_sheets
+  calendar: integration_calendar
+  marketplace: integration_marketplace
+  payments: integration_payments
+  custom_api: integration_custom_api
+  client_db: integration_client_db
+  messengers: channel_telegram
+org_units:
+- project_skeleton
+- handover
+- monitoring
+- deploy_cloud
+- deploy_ru_cloud
+- deploy_on_prem
+- deploy_gpu
+- pd_measures_ordinary
+- pd_measures_sensitive
+- admin_ui_simple
+- admin_ui_web_app

@@ -16,8 +16,9 @@ src/
   guard/             # редакция ПД, проверка размера, дневные лимиты по солёному хешу IP (в памяти)
   kb/                # база знаний: загрузка content/ (FAQ, возражения, кейсы, about/contacts), поиск по тегам/словам
   assistant/         # конвейер чата: классификация → ответ по KB → шаблоны; сессии в памяти; журнал промахов
-  estimator/         # конвейер оценки ТЗ: факты LLM → правила профиля → блоки/позиции → стек → score
-  pricing/           # часы / надбавки / цена / недели / чувствительность / self-check
+  estimator/         # composer (types→units) + legacy blocks/items; profile; risks
+  pricing/           # score_units (R1–R4) + legacy score; formatters
+  proposal/          # KpDocument + plain-text render (HTML Jinja — S2b)
   analogs/           # lookup индекса аналогов (только агрегаты)
   api/               # FastAPI: GET /health, POST /chat, POST /chat/miss/{miss_id}/form_sent; свой access-лог
 config/
@@ -77,8 +78,9 @@ agent_docs/          # планы и инструкции агентов
 - **guard** — плейсхолдеры `[TYPE_REDACTED]` (PHONE, EMAIL, TELEGRAM, NUMERIC_ID); те же правила в `ai_landing/js/pd_redact.js`. Проверка размера сообщения. Дневные лимиты: ключ — SHA-256(соль дня ‖ IP), только в памяти; соль и счётчики меняются в полночь (`limits.day_timezone`).
 - **kb** — при старте читает `content/` (FAQ, возражения, разделы кейсов, `about`/`contacts`), убирает `TODO(owner)` и комментарии, записи без ответа исключает, `#lead-form` превращает в `/lead.html`. Поиск без векторов: совпадение тегов, кейса, темы и ключевых слов (префиксы слов) + связанные возражения. Ошибка контента (дубль id, битый front matter) — бэкенд не стартует.
 - **assistant** — два вызова LLM (классификатор и отвечающая модель, задачи `assistant_classify` / `assistant_answer`). Оффтоп, провокации и «свой проект» отвечаются шаблонами из `content/site/assistant.md` без второго вызова. Ответ проверяется кодом: только id из найденных записей, только ссылки из KB и карты сайта. Нет ответа в базе — шаблон + предложение отправить вопрос через форму заявки.
-- **estimator** — офлайн-конвейер оценки ТЗ (шаги 0–7a): редакция + лимит длины → `estimate_profile` (факты) → правила профиля (gate / PD / load / deployment / accuracy / latency / UI) → `estimate_blocks` → код добавляет `quality` / `pd_measures` / `deployment` → параллельно `estimate_items` по блокам → правила стека → `pricing` → self-check аналогов → вопросы по чувствительности цены. LLM **не** выдаёт часы, коэффициенты и ₽ (только ключи каталога, объёмы, reasons). Логи — только метаданные шага.
-- **pricing** — детерминированные формулы часов / надбавок / цены / недель и чувствительность (без I/O).
+- **estimator** — офлайн-конвейер оценки ТЗ. **Default (S2a_v2 composer):** редакция ТЗ и ответов (`prepare_estimate_input`) → `estimate_profile` → правила профиля (gate / type / hard nodes / tier / kp_mode) → `composer` (types+tag rules → units) → research stub при необходимости → stack по unit keys → `score_units` (R1–R4) → вопросы (≤6) → fill `KpDocument` + plain-text render (без LLM на сборке). **Legacy** (`estimate.pipeline: legacy` / `--pipeline legacy`): blocks/items + `catalog.yaml`. Нормализация / code-added units — из `normalize_policy.yaml` (EST-002). Логи — только метаданные.
+- **pricing** — `score_units` (часы юнитов × rate_class, reserve, calendar, `term_ru`/`price_ru`) и legacy `score` для blocks/items; чувствительность без I/O.
+- **proposal** — схема `KpDocument`, fill из estimate, `render_kp_text` (stdlib). Judge KP — только eval (`dev.eval kp-judge`), не runtime сайта.
 - **analogs** — lookup `data/analogs/index.jsonl` по категории / семейству / тегам; наружу только агрегаты (без id/текста). Нет файла → пустой индекс, `confidence=low`.
 - **api** — `GET /health`, `POST /chat`, `POST /chat/miss/{miss_id}/form_sent`. CORS: `dev` — открыт (без cookies), `prod` — только `site_origin`; методы GET/POST/OPTIONS. Access-лог uvicorn выключен, свой — только метод, шаблон маршрута, статус, длительность. Один процесс (сессии и лимиты в памяти). Заявки и HTTP estimate в этот API **не** входят (estimate — S2b).
 - **lead_handler** (`deploy/sweb/`) — единственный канал персональных данных. Отдельный от `src/` пакет на стандартной библиотеке Python: не импортирует `src/`, работает как CGI на хостинге и как локальный сервер `serve`.
@@ -87,15 +89,15 @@ agent_docs/          # планы и инструкции агентов
 ### Поток оценки ТЗ (S2a)
 
 ```
-ТЗ → guard (редакция, max_tz_chars)
-  → LLM profile facts → code derived + gate
-  → LLM blocks + code-added blocks
-  → LLM items (parallel) → stack rules
-  → score → analogs self-check → sensitivity questions
-  → EstimateResult (CLI JSON + краткое резюме)
+ТЗ (+ answers) → guard (редакция ТЗ и каждого answer_text, max_tz_chars / max_answers / max_answer_chars)
+  → LLM profile facts → code derived + gate / type / hard nodes
+  → composer (type template + tag rules → units) [legacy: blocks/items]
+  → stack → score_units (R1–R4) → questions
+  → KpDocument + plain-text КП
+  → EstimateResult (CLI JSON + kp_text)
 ```
 
-Отказ (`decline`): не ИИ / запрещённый стек языка / illegal — без цены. КП HTML и ответный раунд уточнений — S2b.
+Отказ (`decline`): gate v5 / не ИИ / запрещённый стек / illegal — без цены. КП HTML и виджетный раунд уточнений — S2b; Phase 2 — research+search.
 
 ## Потоки данных
 

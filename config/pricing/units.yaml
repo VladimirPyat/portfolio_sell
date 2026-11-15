@@ -1,0 +1,592 @@
+# Unit catalog (S2a_v2). Keys globally unique. Hours = effective coding hours (no second k_agent).
+version: 1
+changelog:
+- '2026-11-15: S2a_v2 seed from work_units_v1 + calibration anchors'
+units:
+# --- common / org ---
+- key: project_skeleton
+  title_ru: Каркас проекта и репозиторий
+  layer: Ops
+  kind: fixed
+  base_hours: 6
+  rate_class: org_s
+- key: llm_task
+  title_ru: LLM-задача (промпт + обвязка)
+  layer: Logic
+  kind: scalable
+  scale_param: n_llm_tasks
+  default_n: 1
+  base_hours: 8
+  rate_class: R2
+- key: eval_set
+  title_ru: Тестовый набор и прогон
+  layer: Ops
+  kind: scalable
+  scale_param: n_rules
+  default_n: 5
+  anchors:
+  - {n: 2, hours: 12}
+  - {n: 6, hours: 20}
+  - {n: 20, hours: 40}
+  rate_class: R2
+- key: handover
+  title_ru: Передача и документация
+  layer: Ops
+  kind: fixed
+  base_hours: 8
+  rate_class: org_m
+- key: monitoring
+  title_ru: Мониторинг и алерты
+  layer: Ops
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: deploy_cloud
+  title_ru: Деплой в облако
+  layer: Ops
+  kind: fixed
+  base_hours: 8
+  rate_class: org_s
+- key: deploy_ru_cloud
+  title_ru: Деплой в RU-облако
+  layer: Ops
+  kind: fixed
+  base_hours: 10
+  rate_class: org_m
+- key: deploy_on_prem
+  title_ru: Деплой on-prem
+  layer: Ops
+  kind: fixed
+  base_hours: 16
+  rate_class: org_l
+- key: deploy_gpu
+  title_ru: Деплой с GPU
+  layer: Ops
+  kind: fixed
+  base_hours: 20
+  rate_class: R3
+- key: pd_measures_ordinary
+  title_ru: Меры по обычным ПД
+  layer: Ops
+  kind: fixed
+  base_hours: 4
+  rate_class: org_s
+- key: pd_measures_sensitive
+  title_ru: Меры по чувствительным ПД
+  layer: Ops
+  kind: fixed
+  base_hours: 10
+  rate_class: org_l
+- key: admin_ui_simple
+  title_ru: Простая админка
+  layer: Ops
+  kind: scalable
+  scale_param: n_screens
+  default_n: 3
+  base_hours: 10
+  rate_class: R1
+- key: admin_ui_web_app
+  title_ru: Веб-приложение UI
+  layer: Ops
+  kind: scalable
+  scale_param: n_screens
+  default_n: 5
+  base_hours: 24
+  rate_class: R3
+- key: multilingual
+  title_ru: Мультиязычность
+  layer: Logic
+  kind: fixed
+  base_hours: 6
+  rate_class: R2
+- key: custom_unit
+  title_ru: Нестандартный модуль (research stub)
+  layer: Logic
+  kind: fixed
+  base_hours: 16
+  rate_class: R3
+  size_hours: {S: 11, M: 16, L: 28}
+# --- channels ---
+- key: channel_telegram
+  title_ru: Канал Telegram
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: channel_max
+  title_ru: Канал MAX
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: channel_vk
+  title_ru: Канал VK
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: channel_whatsapp
+  title_ru: Канал WhatsApp
+  layer: Input
+  kind: fixed
+  base_hours: 8
+  rate_class: R1
+- key: channel_widget
+  title_ru: Виджет на сайте
+  layer: Input
+  kind: fixed
+  base_hours: 8
+  rate_class: R1
+- key: channel_email
+  title_ru: Канал email
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: channel_api
+  title_ru: API-вход
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: channel_upload
+  title_ru: Загрузка файлов
+  layer: Input
+  kind: fixed
+  base_hours: 5
+  rate_class: R1
+- key: channel_sip
+  title_ru: SIP / телефония вход
+  layer: Input
+  kind: fixed
+  base_hours: 12
+  rate_class: R3
+# --- integrations ---
+- key: integration_amo
+  title_ru: Интеграция AmoCRM
+  layer: Output
+  kind: scalable
+  scale_param: n_methods
+  default_n: 2
+  base_hours: 10
+  rate_class: R2
+- key: integration_b24
+  title_ru: Интеграция Bitrix24
+  layer: Output
+  kind: scalable
+  scale_param: n_methods
+  default_n: 2
+  base_hours: 10
+  rate_class: R2
+- key: integration_1c
+  title_ru: Интеграция 1С
+  layer: Output
+  kind: scalable
+  scale_param: n_methods
+  default_n: 2
+  base_hours: 14
+  rate_class: R3
+- key: integration_sheets
+  title_ru: Интеграция Google Sheets
+  layer: Output
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: integration_calendar
+  title_ru: Интеграция календаря
+  layer: Output
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: integration_marketplace
+  title_ru: Интеграция маркетплейса
+  layer: Output
+  kind: scalable
+  scale_param: n_methods
+  default_n: 2
+  base_hours: 12
+  rate_class: R2
+- key: integration_payments
+  title_ru: Платёжная интеграция
+  layer: Output
+  kind: fixed
+  base_hours: 12
+  rate_class: R2
+- key: integration_custom_api
+  title_ru: Кастомный API клиента
+  layer: Output
+  kind: scalable
+  scale_param: n_methods
+  default_n: 3
+  base_hours: 14
+  rate_class: R3
+- key: integration_client_db
+  title_ru: БД клиента
+  layer: Output
+  kind: scalable
+  scale_param: n_methods
+  default_n: 2
+  base_hours: 12
+  rate_class: R3
+# --- chat ---
+- key: dialog_engine
+  title_ru: Движок диалога
+  layer: Logic
+  kind: fixed
+  base_hours: 12
+  rate_class: R2
+- key: scenario_form
+  title_ru: Сценарий-форма
+  layer: Logic
+  kind: scalable
+  scale_param: n_questions
+  default_n: 5
+  base_hours: 8
+  rate_class: R1
+- key: scenario_branching
+  title_ru: Ветвящийся сценарий
+  layer: Logic
+  kind: scalable
+  scale_param: n_branches
+  default_n: 3
+  base_hours: 12
+  rate_class: R2
+- key: kb_ingest
+  title_ru: Загрузка базы знаний
+  layer: Knowledge
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: kb_retrieval
+  title_ru: Retrieval / RAG
+  layer: Knowledge
+  kind: fixed
+  base_hours: 12
+  rate_class: R2
+- key: kb_sync
+  title_ru: Синхронизация базы знаний
+  layer: Knowledge
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: memory_long_term
+  title_ru: Долговременная память
+  layer: Logic
+  kind: fixed
+  base_hours: 10
+  rate_class: R3
+# --- documents ---
+- key: source_upload
+  title_ru: Источник — загрузка
+  layer: Input
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: source_email
+  title_ru: Источник — email
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R1
+- key: source_drive
+  title_ru: Источник — диск
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R2
+- key: source_parsing
+  title_ru: Источник — парсинг сайтов
+  layer: Input
+  kind: scalable
+  scale_param: n_sites
+  default_n: 2
+  base_hours: 12
+  rate_class: R3
+- key: doc_convert
+  title_ru: Конвертация документов
+  layer: Input
+  kind: scalable
+  scale_param: n_formats
+  default_n: 2
+  base_hours: 6
+  rate_class: R1
+- key: ocr_printed
+  title_ru: OCR печатных
+  layer: Understanding
+  kind: fixed
+  base_hours: 10
+  rate_class: R2
+- key: llm_extract
+  title_ru: LLM-извлечение полей
+  layer: Understanding
+  kind: scalable
+  scale_param: n_fields
+  default_n: 8
+  base_hours: 12
+  rate_class: R2
+- key: llm_classify
+  title_ru: LLM-классификация
+  layer: Understanding
+  kind: scalable
+  scale_param: n_classes
+  default_n: 5
+  base_hours: 10
+  rate_class: R2
+- key: match_records
+  title_ru: Сопоставление записей
+  layer: Matching
+  kind: scalable
+  scale_param: n_categories
+  default_n: 10
+  base_hours: 14
+  rate_class: R3
+- key: check_rules
+  title_ru: Правила проверки
+  layer: Logic
+  kind: scalable
+  scale_param: n_rules
+  default_n: 5
+  base_hours: 10
+  rate_class: R2
+- key: batch_runner
+  title_ru: Пакетный раннер
+  layer: Ops
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: out_table
+  title_ru: Выход — таблица
+  layer: Output
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: out_report
+  title_ru: Выход — отчёт
+  layer: Output
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: out_crm_fields
+  title_ru: Выход — поля CRM
+  layer: Output
+  kind: fixed
+  base_hours: 6
+  rate_class: R2
+- key: out_labels
+  title_ru: Выход — метки
+  layer: Output
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: out_measurements
+  title_ru: Выход — измерения
+  layer: Output
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: human_review_queue
+  title_ru: Очередь ручной проверки
+  layer: Ops
+  kind: fixed
+  base_hours: 12
+  rate_class: R3
+# --- agent ---
+- key: trigger_schedule
+  title_ru: Триггер по расписанию
+  layer: Input
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: orchestrator
+  title_ru: Оркестратор агента
+  layer: Logic
+  kind: fixed
+  base_hours: 16
+  rate_class: R3
+- key: tool_wrapper
+  title_ru: Обёртки инструментов
+  layer: Actions
+  kind: scalable
+  scale_param: n_tools
+  default_n: 3
+  base_hours: 10
+  rate_class: R3
+- key: action_audit_log
+  title_ru: Журнал действий
+  layer: Ops
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: browser_automation
+  title_ru: Браузерная автоматизация
+  layer: Actions
+  kind: fixed
+  base_hours: 18
+  rate_class: R4
+- key: outbound_email
+  title_ru: Исходящая почта
+  layer: Actions
+  kind: fixed
+  base_hours: 6
+  rate_class: R2
+- key: outbound_messengers
+  title_ru: Исходящие мессенджеры
+  layer: Actions
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: approval_checkpoints
+  title_ru: Точки согласования
+  layer: Logic
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: state_store
+  title_ru: Хранилище состояния
+  layer: Ops
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+# --- voice ---
+- key: telephony_cloud_pbx
+  title_ru: Облачная АТС
+  layer: Input
+  kind: fixed
+  base_hours: 12
+  rate_class: R3
+- key: stt_streaming
+  title_ru: Streaming STT
+  layer: Understanding
+  kind: fixed
+  base_hours: 14
+  rate_class: R4
+- key: tts
+  title_ru: TTS
+  layer: Output
+  kind: fixed
+  base_hours: 10
+  rate_class: R3
+- key: turn_taking
+  title_ru: Управление ходом диалога
+  layer: Logic
+  kind: fixed
+  base_hours: 10
+  rate_class: R3
+- key: call_record_store
+  title_ru: Хранение записей звонков
+  layer: Ops
+  kind: fixed
+  base_hours: 6
+  rate_class: R2
+- key: outbound_dialer
+  title_ru: Исходящий обзвон
+  layer: Actions
+  kind: fixed
+  base_hours: 14
+  rate_class: R4
+# --- speech analytics ---
+- key: recordings_source
+  title_ru: Источник записей
+  layer: Input
+  kind: fixed
+  base_hours: 6
+  rate_class: R2
+- key: stt_batch
+  title_ru: Batch STT
+  layer: Understanding
+  kind: fixed
+  base_hours: 10
+  rate_class: R2
+- key: diarization
+  title_ru: Диаризация
+  layer: Understanding
+  kind: fixed
+  base_hours: 10
+  rate_class: R3
+- key: llm_summary
+  title_ru: LLM-саммари звонка
+  layer: Understanding
+  kind: fixed
+  base_hours: 8
+  rate_class: R2
+- key: llm_checklist_score
+  title_ru: Чек-лист качества
+  layer: Understanding
+  kind: scalable
+  scale_param: n_criteria
+  default_n: 8
+  base_hours: 10
+  rate_class: R2
+# --- vision / video ---
+- key: image_source
+  title_ru: Источник изображений
+  layer: Input
+  kind: fixed
+  base_hours: 4
+  rate_class: R1
+- key: vlm_prompt
+  title_ru: VLM-промпт / пайплайн
+  layer: Understanding
+  kind: fixed
+  base_hours: 12
+  rate_class: R3
+- key: pretrained_detector
+  title_ru: Предобученный детектор
+  layer: Understanding
+  kind: fixed
+  base_hours: 14
+  rate_class: R3
+- key: custom_training
+  title_ru: Кастомное обучение
+  layer: Understanding
+  kind: fixed
+  base_hours: 40
+  rate_class: R4
+- key: labeling
+  title_ru: Разметка
+  layer: Ops
+  kind: fixed
+  base_hours: 16
+  rate_class: R2
+- key: ingest_rtsp
+  title_ru: Ingest RTSP
+  layer: Input
+  kind: scalable
+  scale_param: n_cameras
+  default_n: 2
+  base_hours: 14
+  rate_class: R3
+- key: ingest_archive
+  title_ru: Ingest архива
+  layer: Input
+  kind: scalable
+  scale_param: n_cameras
+  default_n: 2
+  base_hours: 10
+  rate_class: R2
+- key: detector_tracker
+  title_ru: Детектор + трекер
+  layer: Understanding
+  kind: fixed
+  base_hours: 20
+  rate_class: R4
+- key: event_rules
+  title_ru: Правила событий
+  layer: Logic
+  kind: scalable
+  scale_param: n_events
+  default_n: 3
+  base_hours: 10
+  rate_class: R3
+- key: identification_faces
+  title_ru: Идентификация лиц
+  layer: Understanding
+  kind: fixed
+  base_hours: 24
+  rate_class: R4
+- key: identification_plates
+  title_ru: Распознавание номеров
+  layer: Understanding
+  kind: fixed
+  base_hours: 18
+  rate_class: R4

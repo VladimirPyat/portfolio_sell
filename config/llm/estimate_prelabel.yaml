@@ -1,0 +1,11 @@
+# Dev-only eval pre-label: same schema as estimate_profile (stronger model optional).
+# Owner may switch model here; prompt reused from estimate_profile_v1.md.
+task: estimate_prelabel
+provider: qwen
+model: qwen-plus
+temperature: 0
+retries: 3
+timeout_s: 120
+max_tokens: 2000
+response_format: json_object
+prompt: estimate_profile_v1.md

@@ -1,0 +1,127 @@
+version: 2
+# Legacy path (blocks/items) — kept for --pipeline legacy
+rate: 1500
+k_agent: 0.4
+min_project_price: 30000
+test_share:
+  standard: 0.1
+  high: 0.2
+  critical: 0.35
+fix_share: 0.1
+pre_contract:
+  base: 8
+  per_block: 2
+buffer: 1.2
+hours_per_week: 20
+hours_per_day: 3
+cap: 2.5
+primary: effort
+rounding:
+  hours: 0.1
+  price: 1000
+  weeks: 1
+  min_weeks: 1
+# Composer path (S2a_v2) — R1–R4 + org; no second k_agent on unit seeds
+rate_classes:
+  R1: 1000
+  R2: 1500
+  R3: 2000
+  R4: 2500
+  org_s: 1000
+  org_m: 1200
+  org_l: 1500
+org_rate_by_tier:
+  S: org_s
+  M: org_m
+  L: org_l
+prep_hours: 8
+risk_reserve:
+  per_hard_node: 0.10
+  cap: 0.30
+  applies_to_classes:
+  - R3
+  - R4
+scale_exponent: 0.5
+adds:
+  fuzzy_rules:
+    add: 0.3
+    scope:
+    - '*'
+  noisy_input:
+    add: 0.3
+    scope:
+    - understanding
+    - input_channel
+  many_edge_cases:
+    add: 0.3
+    scope:
+    - understanding
+    - agent_logic
+    - matching
+  undocumented_api:
+    add: 0.5
+    scope:
+    - integrations
+  legacy_system:
+    add: 0.5
+    scope:
+    - integrations
+    - deployment
+  multilingual:
+    add: 0.2
+    scope:
+    - understanding
+    - knowledge
+  realtime_voice:
+    add: 0.5
+    scope:
+    - input_channel
+    - understanding
+    - output_channel
+    items:
+    - voice_sip
+    - stt_basic
+    - stt_diarization
+    - tts_voice
+  realtime_vision:
+    add: 0.5
+    scope:
+    - understanding
+    - input_channel
+    items:
+    - vision
+    - cv_finetune
+  interactive:
+    add: 0.2
+    scope:
+    - agent_logic
+    - knowledge
+  streamed_long:
+    add: 0.1
+    scope:
+    - output_channel
+  accuracy_high:
+    add: 0.3
+    scope:
+    - understanding
+    - agent_logic
+    - matching
+    - knowledge
+  accuracy_critical:
+    add: 0.6
+    scope:
+    - understanding
+    - agent_logic
+    - matching
+    - knowledge
+  load_high:
+    add: 0.3
+    scope:
+    - input_channel
+    - deployment
+changelog:
+- '2026-11-15: S2a_v2 rate_classes R1–R4 + org, risk_reserve, prep_hours for composer'
+- '2026-11-02: seed rate 1500, k_agent 0.6, min_project_price 30000'
+- '2026-11-03: calibration v1 — k_agent 0.6→0.4 (global); rate unchanged; domain hour cuts in catalog'
+- '2026-11-03: calibration v2 — catalog item scales (STT/vision down, voice_sip/tts up); k_agent stays 0.4; normalize_items in pipeline'
+- '2026-11-03: calibration v3 — asymmetric catalog + stronger normalize (channel/output/integration caps); k_agent stays 0.4'

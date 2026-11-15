@@ -136,9 +136,14 @@ source scripts/dev/env.sh
 scripts/estimator/estimate.sh --tz path/to/tz.txt --policy defer_in_kp --out /tmp/estimate.json
 # вариант 2
 uv run --locked python -m dev.eval estimate --tz path/to/tz.txt --answers answers.json --out out.json
+# composer (default) + КП текст
+uv run --locked python -m dev.eval estimate --tz path/to/tz.txt --fake-llm \
+  --pipeline composer --kp-out /tmp/kp.json --kp-text-out /tmp/kp.txt
+# judge (eval only)
+uv run --locked python -m dev.eval kp-judge --tz-list tests/fixtures/estimator/kp_samples --fake-llm
 ```
 
-Краткое резюме на русском печатается в stdout; полный `EstimateResult` — в `--out` (или `--json-stdout`). HTTP `/estimate` — в S2b.
+Краткое резюме на русском печатается в stdout (тип, число юнитов, `price_ru`/`term_ru`; часы — только с `--verbose-hours`). Полный `EstimateResult` — в `--out`. Legacy blocks/items: `--pipeline legacy`. HTTP `/estimate` — в S2b.
 
 ## Индекс аналогов и калибровка (S2a, live)
 

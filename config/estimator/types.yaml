@@ -1,0 +1,230 @@
+# Project types (modality × mode) + tag rules for composer (S2a_v2).
+version: 1
+gates:
+  content_generation:
+    decline_reason: other
+    copy_key: gate_content_generation
+  no_ai:
+    decline_reason: not_ai
+    copy_key: gate_no_ai
+  unclear:
+    decline_reason: other
+    copy_key: gate_unclear
+  scam_illegal:
+    decline_reason: illegal
+    copy_key: gate_illegal
+  stack_not_supported:
+    decline_reason: stack_not_supported
+    copy_key: gate_stack
+modalities:
+- text
+- voice
+- vision
+modes:
+- dialog
+- documents
+- agent
+- stream
+type_matrix:
+- {modality: text, mode: dialog, project_type: chat_bot}
+- {modality: text, mode: documents, project_type: documents_pipeline}
+- {modality: text, mode: agent, project_type: agent}
+- {modality: voice, mode: dialog, project_type: voice_bot}
+- {modality: voice, mode: documents, project_type: speech_analytics}
+- {modality: voice, mode: agent, project_type: voice_bot}
+- {modality: vision, mode: documents, project_type: image_analysis}
+- {modality: vision, mode: stream, project_type: video_stream}
+- {modality: vision, mode: dialog, project_type: chat_bot}
+legacy_type_map:
+  faq_bot: chat_bot
+  assistant_bot: chat_bot
+  qa_over_docs: chat_bot
+  support_bot: chat_bot
+  action_agent: agent
+  multi_step_agent: agent
+  data_pipeline: documents_pipeline
+  text_analysis: documents_pipeline
+  document_extract: documents_pipeline
+  text_classification: documents_pipeline
+  info_extraction: documents_pipeline
+  document_processing: documents_pipeline
+  summarization_reporting: documents_pipeline
+  matching_search: documents_pipeline
+  agent: agent
+  multi_agent: agent
+  voice: voice_bot
+  voice_assistant: voice_bot
+  speech_to_text: speech_analytics
+  call_analytics: speech_analytics
+  speech_analytics: speech_analytics
+  vision: image_analysis
+  image_recognition: image_analysis
+  cv_pipeline: image_analysis
+  face_identification: video_stream
+  video_analytics: video_stream
+  other_ai: free
+  tabular_ml: free
+  text_generation: free
+complexity:
+  s_max: 2
+  m_max: 5
+hard_node_rules:
+- id: sensitive_pd
+  when: {pd_level: sensitive}
+- id: on_prem_gpu
+  when: {deployment: on_prem_gpu}
+- id: realtime_voice
+  when: {latency_tier: realtime_voice}
+- id: realtime_vision
+  when: {latency_tier: realtime_vision}
+- id: custom_training
+  when: {custom_training: yes}
+- id: undocumented_integration
+  when: {integration_kind: undocumented}
+- id: critical_accuracy
+  when: {accuracy_tier: critical}
+- id: volume_high
+  when: {volume: high}
+- id: free_type
+  when: {project_type: free}
+kp_mode_rules:
+  complex_if_hard_nodes_ge: 3
+  complex_if_tier_l_and_hard: true
+  complex_if_project_types: [free]
+  complex_if_flags: [rule_draft, custom_unit, manual_review]
+common_units:
+- project_skeleton
+- llm_task
+- eval_set
+- handover
+- monitoring
+types:
+  chat_bot:
+    skeleton_units: [channel_telegram, dialog_engine, eval_set]
+    default_channel: channel_telegram
+    tags:
+      knowledge: {enum: [none, faq, kb_small, kb_large], default: none, points: {none: 0, faq: 0, kb_small: 1, kb_large: 2}}
+      scenario: {enum: [free_qa, form, branching], default: free_qa, points: {free_qa: 0, form: 1, branching: 2}}
+      memory: {enum: [none, session, long_term], default: none, points: {none: 0, session: 0, long_term: 1}}
+    tag_rules:
+    - when: {scenario: form}
+      add_units: [scenario_form]
+    - when: {scenario: branching}
+      add_units: [scenario_branching]
+    - when: {knowledge: kb_small}
+      add_units: [kb_ingest, kb_retrieval]
+    - when: {knowledge: kb_large}
+      add_units: [kb_ingest, kb_retrieval, kb_sync]
+    - when: {memory: long_term}
+      add_units: [memory_long_term]
+  documents_pipeline:
+    skeleton_units: [source_upload, doc_convert, batch_runner, eval_set]
+    tags:
+      source: {enum: [upload, email, drive, crm_export, parsing], default: upload, points: {upload: 0, email: 1, drive: 1, crm_export: 1, parsing: 2}}
+      operation: {enum: [extract, classify, match, check], default: extract, points: {extract: 1, classify: 1, match: 2, check: 1}}
+      input_quality: {enum: [clean, noisy, scans], default: clean, points: {clean: 0, noisy: 1, scans: 2}}
+    tag_rules:
+    - when: {source: email}
+      add_units: [source_email]
+    - when: {source: drive}
+      add_units: [source_drive]
+    - when: {source: parsing}
+      add_units: [source_parsing]
+    - when: {operation: extract}
+      add_units: [llm_extract]
+    - when: {operation: classify}
+      add_units: [llm_classify]
+    - when: {operation: match}
+      add_units: [match_records]
+    - when: {operation: check}
+      add_units: [check_rules]
+    - when: {input_quality: scans}
+      add_units: [ocr_printed]
+  agent:
+    skeleton_units: [trigger_schedule, orchestrator, tool_wrapper, action_audit_log, eval_set]
+    tags:
+      autonomy: {enum: [assisted, supervised, autonomous], default: supervised, points: {assisted: 0, supervised: 1, autonomous: 2}}
+      browser: {enum: ["no", "yes"], default: "no", points: {"no": 0, "yes": 2}}
+      outbound: {enum: [none, email, messengers, calls], default: none, points: {none: 0, email: 1, messengers: 1, calls: 2}}
+    tag_rules:
+    - when: {browser: "yes"}
+      add_units: [browser_automation]
+    - when: {outbound: email}
+      add_units: [outbound_email]
+    - when: {outbound: messengers}
+      add_units: [outbound_messengers]
+    - when: {autonomy: autonomous}
+      add_units: [approval_checkpoints, state_store]
+  voice_bot:
+    skeleton_units: [telephony_cloud_pbx, stt_streaming, tts, turn_taking, call_record_store, eval_set]
+    tags:
+      direction: {enum: [inbound, outbound, both], default: inbound, points: {inbound: 0, outbound: 1, both: 2}}
+      scenario: {enum: [free_qa, form, branching], default: form, points: {free_qa: 0, form: 1, branching: 2}}
+    tag_rules:
+    - when: {scenario: form}
+      add_units: [scenario_form]
+    - when: {scenario: branching}
+      add_units: [scenario_branching]
+    - when: {direction: outbound}
+      add_units: [outbound_dialer]
+    - when: {direction: both}
+      add_units: [outbound_dialer]
+  speech_analytics:
+    skeleton_units: [recordings_source, stt_batch, batch_runner, eval_set]
+    tags:
+      diarization: {enum: ["no", "yes"], default: "no", points: {"no": 0, "yes": 1}}
+      output: {enum: [summary, checklist, crm, report], default: summary, points: {summary: 0, checklist: 1, crm: 1, report: 1}}
+    tag_rules:
+    - when: {diarization: "yes"}
+      add_units: [diarization]
+    - when: {output: summary}
+      add_units: [llm_summary]
+    - when: {output: checklist}
+      add_units: [llm_checklist_score]
+    - when: {output: crm}
+      add_units: [out_crm_fields]
+    - when: {output: report}
+      add_units: [out_report]
+  image_analysis:
+    skeleton_units: [image_source, vlm_prompt, eval_set]
+    tags:
+      model_kind: {enum: [vlm, pretrained, custom], default: vlm, points: {vlm: 1, pretrained: 1, custom: 3}}
+      output: {enum: [labels, measurements, table, report], default: labels, points: {labels: 0, measurements: 1, table: 1, report: 1}}
+    tag_rules:
+    - when: {model_kind: pretrained}
+      add_units: [pretrained_detector]
+    - when: {model_kind: custom}
+      add_units: [custom_training, labeling]
+    - when: {output: labels}
+      add_units: [out_labels]
+    - when: {output: measurements}
+      add_units: [out_measurements]
+    - when: {output: table}
+      add_units: [out_table]
+    - when: {output: report}
+      add_units: [out_report]
+  video_stream:
+    skeleton_units: [ingest_rtsp, detector_tracker, event_rules, eval_set]
+    tags:
+      live_or_archive: {enum: [live, archive], default: live, points: {live: 1, archive: 0}}
+      identification: {enum: [none, faces, plates], default: none, points: {none: 0, faces: 2, plates: 2}}
+    tag_rules:
+    - when: {live_or_archive: archive}
+      add_units: [ingest_archive]
+    - when: {identification: faces}
+      add_units: [identification_faces]
+    - when: {identification: plates}
+      add_units: [identification_plates]
+  free:
+    skeleton_units: [eval_set]
+    tags: {}
+    tag_rules: []
+materials_defaults:
+  chat_bot: [сценарии диалога, FAQ / база знаний, доступы к каналу]
+  documents_pipeline: [образцы документов, схема полей, доступы к источнику]
+  agent: [список инструментов / API, регламент эскалации]
+  voice_bot: [сценарий звонка, номер / АТС, записи примеров]
+  speech_analytics: [образцы записей, чек-лист оценки]
+  image_analysis: [образцы изображений, классы / разметка]
+  video_stream: [доступ к камерам / архиву, перечень событий]
+  free: [краткое описание задачи, примеры входа/выхода]

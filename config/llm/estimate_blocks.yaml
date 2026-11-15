@@ -1,0 +1,10 @@
+# Estimator step 3: block kinds from catalog.
+task: estimate_blocks
+provider: qwen
+model: qwen-plus
+temperature: 0
+retries: 3
+timeout_s: 60
+max_tokens: 800
+response_format: json_object
+prompt: estimate_blocks_v2.md

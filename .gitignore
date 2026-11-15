@@ -80,3 +80,6 @@ data/traces/
 data/tmp/
 
 
+
+# Estimator Phase 2 rule drafts (no PD / no client TZ)
+data/estimator/rule_drafts/

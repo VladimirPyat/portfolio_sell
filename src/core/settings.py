@@ -126,6 +126,38 @@ class TracesConfig(_Section):
     retention_days: int = Field(default=30, ge=1)
 
 
+ClarificationPolicy = Literal["ask_now", "defer_in_kp"]
+OutputFormat = Literal["html_blank", "plain_text"]
+EstimateVotes = Literal[1, 3]
+EstimatePipeline = Literal["composer", "legacy"]
+
+
+class EstimateConfig(_Section):
+    """Параметры оценщика ТЗ (S2a); КП / SSE — с S2b."""
+
+    clarification_policy: ClarificationPolicy = "ask_now"
+    output_format: OutputFormat = "html_blank"
+    max_clarification_rounds: int = Field(default=1, ge=1)
+    max_tz_chars: int = Field(default=12000, ge=1)
+    max_answers: int = Field(default=40, ge=1)
+    max_answer_chars: int = Field(default=2000, ge=1)
+    max_parallel_items: int = Field(default=6, ge=1)
+    votes: EstimateVotes = 1
+    # Field default legacy keeps older EstimateConfig() test fixtures green;
+    # product default is composer via config/app.yaml (both profiles).
+    pipeline: EstimatePipeline = "legacy"
+    config_dir: str = "config"
+
+    @field_validator("votes", mode="before")
+    @classmethod
+    def _votes_allowed(cls, value: object) -> int:
+        if value == 1 or value == 3:
+            return value
+        if value in ("1", "3"):
+            return int(str(value))
+        raise ValueError("estimate.votes must be 1 or 3")
+
+
 class AppProfile(BaseModel):
     """Профиль режима из `config/app.yaml` (`dev` / `prod`)."""
 
@@ -141,6 +173,7 @@ class AppProfile(BaseModel):
     kb: KbConfig = Field(default_factory=KbConfig)
     ip: IpConfig = Field(default_factory=IpConfig)
     traces: TracesConfig = Field(default_factory=TracesConfig)
+    estimate: EstimateConfig = Field(default_factory=EstimateConfig)
 
 
 class AppConfigError(RuntimeError):

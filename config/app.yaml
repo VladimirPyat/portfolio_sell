@@ -38,6 +38,17 @@ dev:
     dir: data/traces
     kb_miss_enabled: true
     retention_days: 30
+  estimate:
+    clarification_policy: ask_now
+    output_format: html_blank
+    max_clarification_rounds: 1
+    max_tz_chars: 12000
+    max_answers: 40
+    max_answer_chars: 2000
+    max_parallel_items: 6
+    votes: 1
+    pipeline: composer
+    config_dir: config
 
 prod:
   log_level: INFO
@@ -71,3 +82,14 @@ prod:
     dir: data/traces
     kb_miss_enabled: true
     retention_days: 30
+  estimate:
+    clarification_policy: ask_now
+    output_format: html_blank
+    max_clarification_rounds: 1
+    max_tz_chars: 12000
+    max_answers: 40
+    max_answer_chars: 2000
+    max_parallel_items: 6
+    votes: 1
+    pipeline: composer
+    config_dir: config

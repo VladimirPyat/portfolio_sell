@@ -1,0 +1,35 @@
+# Closed risk catalog (S2a_v2). Emit only when signal score ≥ threshold.
+version: 1
+default_threshold: 0.55
+max_risks: 4
+risks:
+- key: medicine_pd
+  title_ru: Персональные / медицинские данные
+  evidence_template: В ТЗ есть признаки чувствительных ПД или медконтекста.
+  action_template: Уточнить состав данных, согласия и контур хранения до финальной сметы.
+  signals: [healthcare, biometrics, minors, finance_docs, medicine, pd_sensitive]
+  min_score: 0.55
+- key: biometrics_faces
+  title_ru: Биометрия / распознавание лиц
+  evidence_template: Заявлено распознавание лиц или биометрия.
+  action_template: Предложить вариант без новой биометрии или с явным правовым контуром.
+  signals: [biometrics, faces, identification]
+  min_score: 0.6
+- key: undocumented_api
+  title_ru: Недокументированные интеграции
+  evidence_template: Интеграции без документации или legacy-контур.
+  action_template: Заложить обследование API и буфер на скрытую сложность.
+  signals: [undocumented, legacy]
+  min_score: 0.55
+- key: realtime_voice
+  title_ru: Реалтайм-голос
+  evidence_template: Требуется голосовой диалог с низкой задержкой.
+  action_template: Проверить АТС, кодеки и пиковую параллельность линий.
+  signals: [realtime_voice, telephony, sip]
+  min_score: 0.55
+- key: on_prem_gpu
+  title_ru: On-prem / GPU
+  evidence_template: Требуется размещение у клиента или GPU-инференс.
+  action_template: Согласовать доступы, железо и окно внедрения до фиксации сроков.
+  signals: [on_prem, gpu, on_prem_gpu]
+  min_score: 0.55

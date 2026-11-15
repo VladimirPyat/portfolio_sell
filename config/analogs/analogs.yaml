@@ -1,0 +1,10 @@
+index_path: data/analogs/index.jsonl
+top_k: 15
+family_fallback: true
+selfcheck:
+  max_ratio: 1.5
+  min_responses: 10
+confidence:
+  high_similar: 8
+  high_responses: 50
+  medium_similar: 3

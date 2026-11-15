@@ -1,0 +1,10 @@
+# Estimator step 1: ProfileFacts from ТЗ (project_profile.md).
+task: estimate_profile
+provider: qwen
+model: qwen-plus
+temperature: 0
+retries: 3
+timeout_s: 90
+max_tokens: 3500
+response_format: json_object
+prompt: estimate_profile_v2.md
