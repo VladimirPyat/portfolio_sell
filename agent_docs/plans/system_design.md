@@ -1,6 +1,6 @@
 # System design
 
-Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Planner notes 2026-10-31 (stage 1): kb / assistant / api chat / guard limits / core config sections / widget refined — details in `plans/stage_1.md` and contracts `kb.md`, `assistant.md`, `http_api.md`, `guard.md`, `content.md`, `llm_layer.md`; D-004 / D-012 / D-029 folded into masterplan v1.4 (KB-miss log 30 d, in-memory sessions, disclosure). Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
+Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Planner notes 2026-10-31 (stage 1): kb / assistant / api chat / guard limits / core config sections / widget refined — details in `plans/stage_1.md` and contracts `kb.md`, `assistant.md`, `http_api.md`, `guard.md`, `content.md`, `llm_layer.md`; D-004 / D-012 / D-029 folded into masterplan v1.4 (KB-miss log 30 d, in-memory sessions, disclosure). Planner notes 2026-11-01 (stage 2a): estimator rebuilt as profile (facts) → code rules → blocks → work items → code stack + scoring; analogs = self-check; S2 split S2a / S2b (pending masterplan update) — details `plans/stage_2a.md`, contracts `project_profile.md`, `scoring.md`, `estimate_pipeline.md`. Planner notes 2026-11-15 (stage 2a_v2): composer + units + R1–R4 replace blocks/items mainline; KpDocument plain-text; KP judge eval; Phase 1/2 clarifications+research — `plans/stage_2a_v2.md`, `kp_document.md`. Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
 
 ## Data flow
 
@@ -119,39 +119,30 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Success: offline routes with mocked LLM; live scenario set (`plans/stage_1.md` §7). Extended eval later.
 
 ### analogs
-- Purpose: **no vector search (D-017)**. Dev build from `docs/output.csv`: classify into main category, LLM-assign tags from a frozen vocabulary, clean bid ranges, store `{id, category, tags[], budget_*, days_*, responses}` — **no description in runtime index** (or never sent to prompts). Runtime: intersect category, then score by tag overlap → aggregate band.
-- Tag vocabulary examples (final list in S2 `config/pricing` or `config/analogs/tags.yaml`): automation, crm, bitrix, voice_bot, rag, text_matching, ocr, catalog, analytics, integration, …
-- Main categories: seed from ai_price taxonomy (text analysis, computer vision, assistants, voice, …) + exclusion keys.
-- Outputs: `{n_similar, price_band: [p25, p75], days_band, confidence}`.
-- Success: build report; lookup tests; empty set → pricing from rules only, `confidence=low`.
-- Open: exact tag list; delivery of index to server (S2/S3).
+- Purpose: **no vector search (D-017)**; **self-check, not the price source** (S2a; config `pricing.primary: effort | analogs`, default `effort`). Dev build (`dev/analogs_build`) from `docs/output.csv`: run the same `estimate_profile` step on each description → category = `task_types.primary`, tags = secondary task types + integrations + interface + data formats + PD / load signals; parse bids: `budget_max`, `timeline_max_days`, `responses_count` (bid min is junk — ignored); store `{id, ai_scope, category, tags[], budget_max, timeline_max_days, responses}` in `data/analogs/` — **no title / description / url in the index**.
+- Runtime: same category (fallback: same family), rank by tag Jaccard, top-K → `{n_similar, median_budget_max, median_days_max, responses_total, confidence}`; ratios vs our estimate → internal `review_flag: above_market` (`scoring.md`).
+- Success: build report (rows, excluded `no_ai` / `out_of_scope`, per-category counts); lookup tests; empty set → `confidence = low`, estimate unaffected.
+- Open: delivery of the index to the EU server (S3).
 
 ### estimator
-- Purpose: classify (category + tags or exclusion) → analyse (risks, questions; optional search) → architecture → effort breakdown. Non-target → fixed rejection text. Modes (D-020) + round cap (D-021) select clarification UX — not a second pipeline.
-- Config (defaults): `clarification_policy`, `output_format`, `max_clarification_rounds` (site demo: `ask_now`, `html_blank`, rounds=`1`).
-- Inputs: redacted ТЗ; optional HTTP overrides (separate fields, not a single preset enum):
-  - `clarification_policy`: `ask_now` | `defer_in_kp`
-  - `output_format`: `html_blank` | `plain_text`
-  - parser callers typically send `defer_in_kp` + `plain_text` (no SSE)
-- Outputs: `{category, tags[], risks[], questions[], open_questions[], stages[{name, description, complexity, hours_min, hours_max}], assumptions[], clarification_policy, output_format, clarification_rounds_used}`.
-  - `ask_now`: up to `max_clarification_rounds` interactive Q cycles via dialog/SSE; after cap, leftover → `open_questions[]` and final КП still rendered (primary estimate + bands).
-  - `defer_in_kp`: no interactive Q loop; unresolved items → `open_questions[]` (and КП / plain text).
-- Success: classifier vs labeled set; judge on sample ТЗ; after round-cap path still yields estimate/bands without ₽ in the LLM (D-006); no order-base disclosure (D-007).
-- Open (S2): config file path/keys; SSE event shape for clarification turns; search cap; step merge vs quality.
+- **S2a_v2 (mainline):** classify/facts (LLM) → profile rules + gate (code) → **composer** (type template + tag rules → units) → stack by units → `pricing` (R1–R4) → risk gate → questions/defaults → **KpDocument** fill → plain-text render. Phase 1: research stub (`custom_unit` / complex mode); Phase 2: clarifications loop + research+search. Contracts `project_profile.md`, `estimate_pipeline.md`, `scoring.md`, `kp_document.md`. Plan `plans/stage_2a_v2.md`.
+- **S2a legacy (deprecated default):** profile → blocks → items → normalize → stack → score; kept behind flag until removed. CR-001 EST-001 must redact clarification answers on **any** path still callable.
+- Modes (D-020) + round cap (D-021): clarification UX only — not a second pricing pipeline. CLI in 2a_v2; API / SSE in S2b.
+- Success: offline composer fixtures; EST-001 PD tests; KP text without hour tables; KP judge on sample TZs; no order-base disclosure (D-007); no ₽/hours from LLM (D-006).
+- Open: SSE answer-round wire (S2b); T-1 references (deferred).
 
 ### pricing
-- Purpose: deterministic rules: hours → cost via rate config, coefficients, minimal price/term, blended with analog band. **Independent of clarification/output modes** — modes must not move final ₽ into the LLM. Analog history is internal only (D-007).
-- Inputs: effort, analog band, `config/pricing/*.yaml`.
-- Outputs: `{price_min, price_max, weeks_min, weeks_max, basis[]}`.
-- Success: unit tests. Open: rule set (owner, S2).
+- Purpose: deterministic hours → ₽ / calendar from **units** + rate classes. Modes must not move final ₽ into the LLM. Analogs internal only (D-007).
+- **S2a_v2:** `units.yaml` + R1–R4 / org rates; √/anchor volume curves; risk reserve; KP exposes term+price strings only (`scoring.md`). Policy (caps, code-added units) in tracked config (EST-002). Unit keys globally unique (PRICE-001 spirit).
+- **S2a legacy:** `catalog.yaml` items × adds × k_agent — not extended as mainline.
+- Success: unit tests; determinism; fixture bands for samples a/b/c.
 
 ### proposal
-- Purpose: render КП according to `output_format`.
-  - `html_blank`: Jinja2 HTML + print CSS («бланк»); disclaimer «не является офертой»; list `open_questions` when present; CTA to the site lead form for detailed case review (D-021, D-023).
-  - `plain_text`: short text for a spreadsheet / table row (bands + deferred questions summary); no print CSS required.
-- Never name fl.ru / order database / scraped bids in copy (D-007).
-- **Not in S0** — `jinja2` and templates arrive in S2; plain-text path in the same stage (D-020).
-- Success (S2): both formats; no analog free text; HTML-escaped user fields; lead-form CTA present when open questions remain; plain_text fits a table row.
+- Purpose: map estimate → **KpDocument** → render by `output_format`.
+  - **S2a_v2 `plain_text`:** deterministic template from JSON (port of `drafts/kp_samples/render_kp_text.py`); no LLM on assembly (`kp_document.md`).
+  - **`html_blank`:** Jinja2 HTML + print CSS — **S2b** (jinja2 still pending ✅); existing blank files may stay as drafts.
+- Short LLM slot texts only for IO / proposals / optional risk snippets; structural fields from code. Never name fl.ru / bids (D-007).
+- Success (2a_v2): golden render for sample kp.json; pipeline KP has no per-module hours; empty risks omit §4.
 
 ### api
 - Purpose: FastAPI: chat, estimate (SSE then КП for site mode), health. CORS by `APP_ENV` (D-028): dev open (local only); prod = `site_origin` only (RU hosting domain; tech domain during S0.3). No lead route, no Bitrix hook (D-023, D-024).
