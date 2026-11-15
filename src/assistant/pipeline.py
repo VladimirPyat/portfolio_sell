@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import TypeVar
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from assistant.misses import MissLog, MissRegistry, new_miss_id
 from assistant.schemas import AnswerOut, ChatResult, ClassifyOut, TurnMeta
@@ -23,13 +23,22 @@ from core.logging_setup import get_logger
 from core.settings import ChatConfig, Settings
 from kb import KnowledgeBase, Retrieval
 from kb.loader import LEAD_FORM_ALIASES
-from llm.client import ChatModel, LlmResponse, LlmUnavailable
+from llm.errors import LlmError, LlmResponseInvalid
+from llm.ports import ChatModel, LlmResponse
+from llm.structured import REPAIR_MESSAGE, call_json_with_repair, parse_json_model
 
 log = get_logger(__name__)
 
-REPAIR_MESSAGE = "Return only valid JSON matching the schema."
+# Re-export for tests / callers that historically imported from this module.
+__all__ = [
+    "Assistant",
+    "REPAIR_MESSAGE",
+    "build_user_block",
+    "filter_reply_links",
+    "parse_json_model",
+]
+
 _DELIMITER_TAG = re.compile(r"</?\s*(?:history|user_message)\s*>", re.I)
-_FENCE = re.compile(r"\A```[a-zA-Z]*\s*\n?(.*?)\n?```\s*\Z", re.S)
 _MD_LINK = re.compile(r"\[([^\]\n]*)\]\(([^)\s]*)\)")
 _BARE_URL = re.compile(r"([ \t]*)(https?://[^\s<>\"'()\[\]]+)")
 _TRAILING_PUNCT = ".,;:!?"
@@ -49,24 +58,6 @@ def build_user_block(history: Iterable[Message], text: str) -> str:
     lines += [f"{m.role}: {_neutralize(m.text)}" for m in history]
     lines += ["</history>", "<user_message>", _neutralize(text), "</user_message>"]
     return "\n".join(lines)
-
-
-def parse_json_model(model: type[M], text: str) -> M | None:
-    """Strict parse: one JSON object validated by `model`; markdown fences tolerated."""
-    raw = text.strip()
-    fenced = _FENCE.match(raw)
-    if fenced:
-        raw = fenced.group(1).strip()
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    try:
-        return model.model_validate(data)
-    except ValidationError:
-        return None
 
 
 def filter_reply_links(reply: str, allowed: Iterable[str], lead_form_path: str) -> str:
@@ -159,7 +150,7 @@ class Assistant:
     # ---- public API -------------------------------------------------------------------------
 
     def handle(self, session_id: str | None, text: str) -> ChatResult:
-        """Один ход. `LlmUnavailable` пробрасывается (api → `provider_unavailable`)."""
+        """Один ход. Ошибки LLM пробрасываются; на любой исход пишется метаданный `chat_turn`."""
         t0 = time.perf_counter()
         cfg = self._cfg
         sid = self.sessions.ensure(session_id)
@@ -171,24 +162,35 @@ class Assistant:
         )
         self.sessions.append(sid, "user", text)
         meta = TurnMeta()
-        cls = self._classify(text, history_cls, meta)
-        if cls.intent == "off_topic":
-            reply = (
-                self.templates.provocation
-                if cls.off_topic_reason == "provocation"
-                else self.templates.off_topic
+        step = "classify"
+        try:
+            cls = self._classify(text, history_cls, meta)
+            if cls.intent == "off_topic":
+                reply = (
+                    self.templates.provocation
+                    if cls.off_topic_reason == "provocation"
+                    else self.templates.off_topic
+                )
+                result = ChatResult(reply=reply, intent="off_topic", kind=None, action=None,
+                                    session_id=sid, tags=list(cls.tags), meta=meta)
+            elif cls.intent == "own_project":
+                result = ChatResult(reply=self.templates.own_project, intent="own_project",
+                                    kind=None, action="estimator", session_id=sid,
+                                    tags=list(cls.tags), meta=meta)
+            else:
+                step = "answer"
+                result = self._site_kb(sid, text, history_ans, cls, meta)
+            self.sessions.append(sid, "assistant", result.reply)
+            self._log_turn(result, int((time.perf_counter() - t0) * 1000), outcome="success")
+            return result
+        except Exception as exc:
+            self._log_turn_failure(
+                meta,
+                int((time.perf_counter() - t0) * 1000),
+                failed_step=step,
+                exc=exc,
             )
-            result = ChatResult(reply=reply, intent="off_topic", kind=None, action=None,
-                                session_id=sid, tags=list(cls.tags), meta=meta)
-        elif cls.intent == "own_project":
-            result = ChatResult(reply=self.templates.own_project, intent="own_project",
-                                kind=None, action="estimator", session_id=sid,
-                                tags=list(cls.tags), meta=meta)
-        else:
-            result = self._site_kb(sid, text, history_ans, cls, meta)
-        self.sessions.append(sid, "assistant", result.reply)
-        self._log_turn(result, int((time.perf_counter() - t0) * 1000))
-        return result
+            raise
 
     def mark_form_sent(self, miss_id: str, session_id: str) -> bool:
         """Отметка `form_sent` (идемпотентно); False — нет промаха / истёк / чужая сессия."""
@@ -217,19 +219,14 @@ class Assistant:
         prompt_vars: Mapping[str, str],
         meta: TurnMeta,
     ) -> M | None:
-        """One call + at most one repair call; None when still invalid."""
-        resp = client.chat_messages(messages, prompt_vars=prompt_vars)
-        self._account(meta, step, resp)
-        parsed = parse_json_model(model, resp.text)
-        if parsed is not None:
-            return parsed
-        repair = messages + [
-            {"role": "assistant", "content": resp.text},
-            {"role": "user", "content": REPAIR_MESSAGE},
-        ]
-        resp = client.chat_messages(repair, prompt_vars=prompt_vars)
-        self._account(meta, step, resp)
-        return parse_json_model(model, resp.text)
+        """Один вызов + не более одного repair; `None`, если всё ещё невалидно."""
+        return call_json_with_repair(
+            client,
+            model,
+            messages,
+            prompt_vars,
+            on_response=lambda resp: self._account(meta, step, resp),
+        )
 
     def _classify(self, text: str, history: list[Message], meta: TurnMeta) -> ClassifyOut:
         messages = [{"role": "user", "content": build_user_block(history, text)}]
@@ -275,7 +272,7 @@ class Assistant:
         out = self._call_json(self.answer_client, "answer", AnswerOut, messages, prompt_vars,
                               meta)
         if out is None:
-            raise LlmUnavailable("answer output invalid after repair")
+            raise LlmResponseInvalid("answer output invalid after repair")
         return out
 
     def _miss(
@@ -318,11 +315,14 @@ class Assistant:
             parts.append(self.templates.nda_note)
         return "\n\n".join(parts)
 
-    def _log_turn(self, result: ChatResult, duration_ms: int) -> None:
+    def _log_turn(
+        self, result: ChatResult, duration_ms: int, *, outcome: str = "success"
+    ) -> None:
         meta = result.meta
         record: dict[str, object] = {
             "ts": self._clock().isoformat(timespec="seconds"),
             "event": "chat_turn",
+            "outcome": outcome,
             "intent": result.intent,
             "kind": result.kind,
             "action": result.action,
@@ -337,4 +337,33 @@ class Assistant:
         }
         if self._cfg.log_session_id:
             record["session_id"] = result.session_id
+        log.info("chat_turn %s", json.dumps(record, ensure_ascii=False))
+
+    def _log_turn_failure(
+        self,
+        meta: TurnMeta,
+        duration_ms: int,
+        *,
+        failed_step: str,
+        exc: BaseException,
+    ) -> None:
+        """Метаданные неуспешного хода: код/шаг/длительность; без текста, session_id, IP."""
+        if isinstance(exc, LlmError):
+            error_code = exc.code
+        else:
+            error_code = "internal"
+        record: dict[str, object] = {
+            "ts": self._clock().isoformat(timespec="seconds"),
+            "event": "chat_turn",
+            "outcome": "failure",
+            "failed_step": failed_step,
+            "error_code": error_code,
+            "err_type": type(exc).__name__,
+            "classify_fallback": meta.classify_fallback,
+            "models": meta.models,
+            "prompts": meta.prompts,
+            "tokens": meta.tokens,
+            "retrieved_n": meta.retrieved_n,
+            "duration_ms": duration_ms,
+        }
         log.info("chat_turn %s", json.dumps(record, ensure_ascii=False))

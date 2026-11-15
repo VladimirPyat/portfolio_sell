@@ -29,7 +29,7 @@ from lead_handler.antispam import (
 )
 from lead_handler.config import ConfigError, LeadConfig, load_config, missing_required_keys
 from lead_handler.delivery import FlushResult, flush_spool
-from lead_handler.envfile import load_environment
+from lead_handler.envfile import EnvFileError, load_environment
 from lead_handler.fsutil import ensure_private_dir
 from lead_handler.ids import new_lead_id
 from lead_handler.log import MetaLog
@@ -268,5 +268,21 @@ def create_app(
 ) -> LeadApp:
     """Собрать приложение. Без `env` — env-файл (`LEAD_ENV_FILE` / `<app dir>/.env`) + процесс."""
     base = app_dir or DEFAULT_APP_DIR
-    values = env if env is not None else load_environment(base, os.environ).values
-    return LeadApp(base, values, clock or utc_now, sender_factory or smtp_sender)
+    env_file_error: EnvFileError | None = None
+    if env is not None:
+        values: dict[str, str] = dict(env)
+    else:
+        try:
+            values = load_environment(base, os.environ).values
+        except EnvFileError as exc:
+            # Process env alone still builds an app that answers `unavailable` (no secret values).
+            env_file_error = exc
+            values = dict(os.environ)
+    app = LeadApp(base, values, clock or utc_now, sender_factory or smtp_sender)
+    if env_file_error is not None:
+        app.config = None
+        app.config_error = ConfigError(
+            f"secret env file rejected reason={env_file_error.reason}",
+            key="LEAD_ENV_FILE",
+        )
+    return app

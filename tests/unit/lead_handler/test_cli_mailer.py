@@ -94,7 +94,10 @@ def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path
 
 
 def _write(conf: Path, values: dict[str, str]) -> None:
+    import os
+
     conf.write_text("".join(f"{k}={v}\n" for k, v in values.items()), encoding="utf-8")
+    os.chmod(conf, 0o600)
 
 
 def test_selftest_prints_key_names_only(cli_env: tuple[Path, Path],

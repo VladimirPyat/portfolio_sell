@@ -12,6 +12,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from core.secret_file import (
+    SecretFileError,
+    allow_insecure_secret_file,
+    assert_secret_file_safe,
+    inspect_secret_file,
+)
 from core.yaml_load import load_yaml
 
 # Repo root: src/core/settings.py → parents[2]
@@ -21,14 +27,34 @@ PROD_ENV = "prod"
 
 
 def _optional_env_file() -> str | None:
-    """Use .env when readable; ignore when missing or blocked (e.g. sandbox)."""
+    """Корневой `.env`, если безопасен; нет файла — норма (только process env).
+
+    Symlink / не обычный файл / права шире 0600 → отказ, кроме явного dev-допуска
+    (`ALLOW_INSECURE_ENV_FILE` или `APP_ENV` ≠ prod в process env). Без значений в диагностике.
+    """
     path = _REPO_ROOT / ".env"
     try:
-        if path.is_file() and os.access(path, os.R_OK):
-            return str(path)
+        reason = inspect_secret_file(path)
     except OSError:
         return None
-    return None
+    if reason == "not_found":
+        return None
+    allow = allow_insecure_secret_file()
+    if reason is not None:
+        if allow:
+            # Dev allowance: still load if readable; never log values.
+            try:
+                if path.is_file() and os.access(path, os.R_OK):
+                    return str(path)
+            except OSError:
+                return None
+            return None
+        raise SecretFileError(path, reason)
+    try:
+        assert_secret_file_safe(path, allow_insecure=False)
+    except SecretFileError:
+        raise
+    return str(path)
 
 
 class _Section(BaseModel):
@@ -117,6 +143,14 @@ class IpConfig(_Section):
             raise ValueError("ip.proxy_header must not be blank")
         return value.strip()
 
+    @model_validator(mode="after")
+    def _trusted_proxy_requires_list(self) -> IpConfig:
+        if self.source == "trusted_proxy" and not self.trusted_proxies:
+            raise ValueError(
+                "ip.source 'trusted_proxy' requires a non-empty ip.trusted_proxies list"
+            )
+        return self
+
 
 class TracesConfig(_Section):
     """Журнал KB-промахов (единственное место с текстом пользователя, D-004)."""
@@ -165,6 +199,16 @@ def load_app_profile(config_dir: Path, app_env: str) -> AppProfile:
         raise AppConfigError(
             f"chat.log_session_id must be false in profile '{PROD_ENV}' of {path} "
             "(debug only, D-004)"
+        )
+    # API-001: behind a reverse proxy, `direct` collapses all clients into one rate-limit
+    # bucket. Topology (which proxy CIDR) is still an owner decision — warn only.
+    if app_env == PROD_ENV and profile.ip.source == "direct":
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "ip_topology_unset profile=prod ip.source=direct "
+            "(set trusted_proxy + trusted_proxies when EU reverse proxy is chosen; "
+            "see agent_docs/reports/BLOCKED.md API-001)"
         )
     return profile
 

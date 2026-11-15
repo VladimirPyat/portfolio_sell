@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -48,8 +49,9 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     return monkeypatch
 
 
-def _write_fake_conf(path: Path, values: dict[str, str]) -> Path:
+def _write_fake_conf(path: Path, values: dict[str, str], *, mode: int = 0o600) -> Path:
     path.write_text("".join(f"{k}={v}\n" for k, v in values.items()), encoding="utf-8")
+    os.chmod(path, mode)
     return path
 
 
