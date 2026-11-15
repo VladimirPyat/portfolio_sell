@@ -72,7 +72,19 @@
 - [ ] После 20 сообщений за день → сообщение о лимите + ссылка на форму
 - [ ] Тексты `content/site/assistant.md` и `widget.md` вычитаны владельцем
 
-## S2 — оценка ТЗ и КП
+## S2a — оценщик ТЗ (ядро + eval)
+
+Автогейты: offline `scripts/dev/check.sh`, live smoke `scripts/dev/test_live.sh`, eval `scripts/estimator/live_batch.sh eval-run` — отчёт [`agent_docs/reports/test_stage_2a.md`](../agent_docs/reports/test_stage_2a.md). Ниже — HITL владельца.
+
+- [ ] Прогнать CLI на 2–3 своих ТЗ: `scripts/estimator/estimate.sh --tz <file>` (нужен ключ провайдера); проверить статус, вилку часов/цены/недель, флаги, вопросы
+- [ ] Нецелевой ТЗ (сайт без ИИ / «только на C++») → `declined`, без цены
+- [ ] Прочитать eval-отчёт `data/eval/results/estimator/<run_id>/report.md` (агрегаты; без текстов CSV): PD recall, false positives, stability, band share по категориям
+- [ ] Решить калибровку: `rate` / `k_agent` и/или нормы семейств в `config/pricing/` (сейчас цены в среднем ~3× `budget_max` на prelabel-метках)
+- [ ] Проверить / поправить `data/eval/work/estimator/labels_review.csv` (`*_owner`; пусто = принять prelabel), затем `uv run --locked python -m dev.eval review-import` и повторный eval при необходимости
+- [ ] ✅ по `config/estimator/stack_catalog.yaml` (сейчас research draft)
+- [ ] Убедиться, что в ответе CLI / отчёте нет названий, URL и описаний из базы аналогов
+
+## S2 / S2b — оценка ТЗ и КП (после API / виджета)
 
 - [ ] Целевой ТЗ → КП с вилкой цены/срока и дисклеймером «не оферта»
 - [ ] Нецелевой → фиксированный отказ, без цены

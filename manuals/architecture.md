@@ -4,7 +4,7 @@
 
 ## Назначение
 
-Маркетинговый лендинг + чат-ассистент + (позже) оценщик ТЗ. Сейчас: EU-бэкенд (`core`, `llm`, `guard`, `kb`, `assistant`, `api` — `GET /health`, `POST /chat`, отметка `form_sent`), статический сайт с двумя кейсами и **форма заявки** с обработчиком на RU-хостинге (письмо владельцу на Яндекс Почту). Чат не собирает контакты.
+Маркетинговый лендинг + чат-ассистент + оценщик ТЗ (S2a CLI). EU-бэкенд (`core`, `llm`, `guard`, `kb`, `assistant`, `estimator`, `pricing`, `analogs`, `api` — `GET /health`, `POST /chat`, отметка `form_sent`; HTTP estimate — S2b), статический сайт с двумя кейсами и **форма заявки** с обработчиком на RU-хостинге (письмо владельцу на Яндекс Почту). Чат не собирает контакты.
 
 ## Структура проекта
 
@@ -12,14 +12,20 @@
 src/
   core/              # settings: режим APP_ENV + профиль config/app.yaml, YAML load, logging
   llm/               # OpenAI-совместимый клиент (JSON-режим, повторы), реестр задач
-    prompts/         # версионные промпты: smoke_chat_v1, assistant_classify_v1, assistant_answer_v1/_v2 (в работе v2)
+    prompts/         # версионные промпты (чат + estimate_profile/blocks/items)
   guard/             # редакция ПД, проверка размера, дневные лимиты по солёному хешу IP (в памяти)
   kb/                # база знаний: загрузка content/ (FAQ, возражения, кейсы, about/contacts), поиск по тегам/словам
   assistant/         # конвейер чата: классификация → ответ по KB → шаблоны; сессии в памяти; журнал промахов
+  estimator/         # конвейер оценки ТЗ: факты LLM → правила профиля → блоки/позиции → стек → score
+  pricing/           # часы / надбавки / цена / недели / чувствительность / self-check
+  analogs/           # lookup индекса аналогов (только агрегаты)
   api/               # FastAPI: GET /health, POST /chat, POST /chat/miss/{miss_id}/form_sent; свой access-лог
 config/
-  app.yaml           # профили dev/prod EU-бэкенда: лимиты, chat, kb, ip, traces, log_level, site_origin
-  llm/               # providers.yaml + task YAML (smoke_chat, assistant_classify, assistant_answer → qwen-flash)
+  app.yaml           # профили dev/prod: лимиты, chat, kb, ip, traces, estimate, log_level, site_origin
+  llm/               # providers.yaml + task YAML (чат + estimate_*)
+  estimator/         # profile, questions, blocks, stack_catalog
+  pricing/           # catalog.yaml, rates.yaml
+  analogs/           # analogs.yaml
 content/
   cases/             # SSOT кейсов (order-scout, site-assistant)
   faq/               # FAQ по темам + objections/ (возражения, только для бота)
@@ -42,29 +48,54 @@ deploy/sweb/         # RU-хостинг (sweb): обработчик формы
   state/             # локальная очередь/счётчики/журнал (в gitignore, создаётся сам)
 dev/
   site_check/        # проверка лендинга (секреты, CDN, inline style, форма заявки, скрипты виджета, D-029) + секреты deploy/sweb
+  analogs_build/     # CSV → профили → data/analogs/index.jsonl (без текстовых полей)
+  eval/              # CLI: estimate, sample, prelabel, review-*, run, report
 tests/
   unit/ live/ fixtures/
 scripts/
   dev/               # env, test, lint, typecheck, check, run
+  estimator/         # estimate.sh; live_batch.sh (build-index / prelabel / eval-run)
   deploy/            # build_sweb_bundle.sh — архив для загрузки на sweb
   maintenance/       # prune_traces.py — чистка журнала KB-промахов по сроку (по умолчанию сухой прогон)
 data/                # индекс аналогов, eval, traces, tmp (часть в gitignore)
+  analogs/           # index.jsonl + build_report.md (gitignore; без title/description/url)
+  eval/work/estimator/   # profiles_all, sample, labels_* (gitignore; может содержать текст ТЗ)
+  eval/results/estimator/ # прогоны калибровки + report (gitignore)
   traces/kb_miss/    # журнал KB-промахов YYYY-MM-DD.jsonl (в gitignore; редактированные вопросы, 30 дней)
-docs/                # спеки; CSV аналогов — конфиденциально
+docs/                # спеки; CSV аналогов — конфиденциально (не в git / не в промпты рантайма)
 manuals/             # эта документация
 agent_docs/          # планы и инструкции агентов
 ```
 
+Конфиденциальность аналогов: свободный текст из CSV и evidence — только в игнорируемых `data/eval/work|results/estimator/`; индекс и отчёт сборки — агрегаты/счётчики без описаний проектов.
+
+
 ## Модули и границы
 
-- **core** — секреты и режим (`APP_ENV`: `dev` / `prod`) из env; параметры режима (лимиты, уровень логов, `site_origin`) из `config/app.yaml`. В `prod` без `site_origin` бэкенд не стартует. Логи без тел сообщений пользователя.
+- **core** — секреты и режим (`APP_ENV`: `dev` / `prod`) из env; параметры режима (лимиты, уровень логов, `site_origin`, `estimate`) из `config/app.yaml`. В `prod` без `site_origin` бэкенд не стартует. Логи без тел сообщений пользователя.
 - **llm** — фабрика по имени задачи; провайдер и модель только из `config/llm/`; нет ключа → ошибка при создании клиента.
 - **guard** — плейсхолдеры `[TYPE_REDACTED]` (PHONE, EMAIL, TELEGRAM, NUMERIC_ID); те же правила в `ai_landing/js/pd_redact.js`. Проверка размера сообщения. Дневные лимиты: ключ — SHA-256(соль дня ‖ IP), только в памяти; соль и счётчики меняются в полночь (`limits.day_timezone`).
 - **kb** — при старте читает `content/` (FAQ, возражения, разделы кейсов, `about`/`contacts`), убирает `TODO(owner)` и комментарии, записи без ответа исключает, `#lead-form` превращает в `/lead.html`. Поиск без векторов: совпадение тегов, кейса, темы и ключевых слов (префиксы слов) + связанные возражения. Ошибка контента (дубль id, битый front matter) — бэкенд не стартует.
 - **assistant** — два вызова LLM (классификатор и отвечающая модель, задачи `assistant_classify` / `assistant_answer`). Оффтоп, провокации и «свой проект» отвечаются шаблонами из `content/site/assistant.md` без второго вызова. Ответ проверяется кодом: только id из найденных записей, только ссылки из KB и карты сайта. Нет ответа в базе — шаблон + предложение отправить вопрос через форму заявки.
-- **api** — `GET /health`, `POST /chat`, `POST /chat/miss/{miss_id}/form_sent`. CORS: `dev` — открыт (без cookies), `prod` — только `site_origin`; методы GET/POST/OPTIONS. Access-лог uvicorn выключен, свой — только метод, шаблон маршрута, статус, длительность. Один процесс (сессии и лимиты в памяти). Заявки в этот API **не** входят.
+- **estimator** — офлайн-конвейер оценки ТЗ (шаги 0–7a): редакция + лимит длины → `estimate_profile` (факты) → правила профиля (gate / PD / load / deployment / accuracy / latency / UI) → `estimate_blocks` → код добавляет `quality` / `pd_measures` / `deployment` → параллельно `estimate_items` по блокам → правила стека → `pricing` → self-check аналогов → вопросы по чувствительности цены. LLM **не** выдаёт часы, коэффициенты и ₽ (только ключи каталога, объёмы, reasons). Логи — только метаданные шага.
+- **pricing** — детерминированные формулы часов / надбавок / цены / недель и чувствительность (без I/O).
+- **analogs** — lookup `data/analogs/index.jsonl` по категории / семейству / тегам; наружу только агрегаты (без id/текста). Нет файла → пустой индекс, `confidence=low`.
+- **api** — `GET /health`, `POST /chat`, `POST /chat/miss/{miss_id}/form_sent`. CORS: `dev` — открыт (без cookies), `prod` — только `site_origin`; методы GET/POST/OPTIONS. Access-лог uvicorn выключен, свой — только метод, шаблон маршрута, статус, длительность. Один процесс (сессии и лимиты в памяти). Заявки и HTTP estimate в этот API **не** входят (estimate — S2b).
 - **lead_handler** (`deploy/sweb/`) — единственный канал персональных данных. Отдельный от `src/` пакет на стандартной библиотеке Python: не импортирует `src/`, работает как CGI на хостинге и как локальный сервер `serve`.
 - **content → ai_landing** — факты в markdown; HTML — витрина. При расхождении побеждает `content/`.
+
+### Поток оценки ТЗ (S2a)
+
+```
+ТЗ → guard (редакция, max_tz_chars)
+  → LLM profile facts → code derived + gate
+  → LLM blocks + code-added blocks
+  → LLM items (parallel) → stack rules
+  → score → analogs self-check → sensitivity questions
+  → EstimateResult (CLI JSON + краткое резюме)
+```
+
+Отказ (`decline`): не ИИ / запрещённый стек языка / illegal — без цены. КП HTML и ответный раунд уточнений — S2b.
 
 ## Потоки данных
 

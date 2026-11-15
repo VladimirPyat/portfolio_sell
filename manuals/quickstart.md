@@ -126,6 +126,51 @@ cd ai_landing && python -m http.server 5500
 
 Контент-SSOT: `content/` — сначала править markdown, затем HTML.
 
+## Оценка ТЗ (S2a CLI)
+
+Нужен `QWEN_API_KEY` и сеть (live-вызовы профиля / блоков / позиций). Офлайн без ключа конвейер не проходит — для проверки формул см. scratch под `data/tmp/estimator_smoke/` у разработчика.
+
+```bash
+source scripts/dev/env.sh
+# вариант 1
+scripts/estimator/estimate.sh --tz path/to/tz.txt --policy defer_in_kp --out /tmp/estimate.json
+# вариант 2
+uv run --locked python -m dev.eval estimate --tz path/to/tz.txt --answers answers.json --out out.json
+```
+
+Краткое резюме на русском печатается в stdout; полный `EstimateResult` — в `--out` (или `--json-stdout`). HTTP `/estimate` — в S2b.
+
+## Индекс аналогов и калибровка (S2a, live)
+
+Нужны `QWEN_API_KEY` и сеть. CSV `docs/output.csv` конфиденциален: тексты только в игнорируемых `data/eval/work/estimator/` и `data/eval/results/estimator/`; в `data/analogs/index.jsonl` — без title/description/url.
+
+```bash
+source scripts/dev/env.sh
+
+# 1) Профиль каждой строки CSV → индекс + отчёт (только счётчики)
+scripts/estimator/live_batch.sh build-index
+# то же: PYTHONPATH=src uv run --locked python -m dev.analogs_build build [--limit N] [--concurrency 4]
+
+# 2) Выборка 55 задач + pre-label + CSV для проверки владельцем
+scripts/estimator/live_batch.sh prelabel
+# по шагам:
+#   uv run --locked python -m dev.eval sample --n 55 --seed 42
+#   uv run --locked python -m dev.eval prelabel --concurrency 4
+#   uv run --locked python -m dev.eval review-export
+# → data/eval/work/estimator/labels_review.csv (+ labels_review_values.md)
+
+# 3) После правок владельца в CSV:
+uv run --locked python -m dev.eval review-import
+# → labels_frozen.jsonl
+
+# 4) Прогон оценщика 3× и отчёт (после заморозки меток)
+scripts/estimator/live_batch.sh eval-run
+# или: uv run --locked python -m dev.eval run --runs 3
+#      uv run --locked python -m dev.eval report --run-id <id>
+```
+
+Офлайн-дымок без ключа (синтетический CSV, фейковый LLM): флаги `--fake-llm` у `analogs_build build` / `dev.eval` — только для разработки, не по умолчанию.
+
 ## Выкладка на хостинг sweb (коротко)
 
 Подробности, проба хостинга и типовые проблемы — в [deploy.md](deploy.md).

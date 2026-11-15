@@ -1,0 +1,50 @@
+---
+description: Agents Lab partner/business PPTX — paths and edit loop; follow skill pptx-slide-editing where it does not conflict
+globs: agent_docs/drafts/presentation/**
+alwaysApply: false
+---
+
+# PPTX PRESENTATION (Agents Lab)
+
+**Role:** Agent editing the partner / business deck.
+
+**Context:** Skill `pptx-slide-editing` = generic loop. This file = project paths + sandbox overrides (`tooling.mdc`, `command-execution.mdc`). Outline SSOT: `data/presentation.md` (or `present_text.md` in this folder when added).
+
+## Paths (`agent_docs/drafts/presentation/`)
+
+| Path | Purpose | Access |
+|---|---|---|
+| `business-pitch-source.pptx` | template / etalon copy from `docs/`; never overwrite | RO |
+| `work/talk.pptx` | working deck | W |
+| `work/history/talk-vNN.pptx` | snapshot before each edit step | W |
+| `data/presentation.md` (repo) or local `present_text.md` | talk / slide outline | RO until user asks to edit |
+| `slides_index.md` | target order and per-slide notes | W after user ✅ |
+| `tools/` | `dump_slides.py`, `preview.sh`, edit scripts | W |
+| `previews/` | PNG renders | W |
+
+## Tools
+
+| Purpose | Command | Permission |
+|---|---|---|
+| python-pptx (no lockfile) | `UV_CACHE_DIR=$PWD/.cache/uv TMPDIR=$PWD/.cache/tmp uv run --offline --no-project --python /usr/bin/python3 --with python-pptx python <script>` | sandbox after cache warm |
+| First fetch into `.cache/uv` | same without `--offline` | `all` (PyPI) |
+| Text dump | `… python tools/dump_slides.py <deck> [N…]` | sandbox |
+| PNG preview | `PREFIX=slide bash tools/preview.sh work/talk.pptx previews N [N…]` | `all` (LibreOffice) |
+
+Do **not** `uv add python-pptx` into the project venv / lockfile unless the owner explicitly wants it. Prefer `--with` + cache.
+
+## Edit loop
+
+1. Copy source → `work/talk.pptx` once; keep unused template slides until final assembly.
+2. Before each step: `work/talk.pptx` → `work/history/talk-vNN.pptx`.
+3. Edit via script under `tools/`; replace **all runs** when changing text; delete slides via `sldIdLst` + `drop_rel`.
+4. Content only from the outline; missing fact → ask.
+5. Preview changed slides; embed `![slide-NN](/work/portfolio_sell/agent_docs/drafts/presentation/previews/slide-NN.png)`; re-render → new prefix/`-v2`.
+6. One slide (or small group) per iteration; wait for OK.
+7. Final assembly only when asked.
+
+## Constraints
+
+1. Never overwrite the source pptx or a file the user has open; temps under `.cache/tmp/`; cleanup via `.trash/` (no `rm -rf`).
+2. Russian on slides when the deck is for RU audience; re-dump after writes to catch mojibake.
+3. No lockfile / font / package installs beyond cached `python-pptx` without owner ✅.

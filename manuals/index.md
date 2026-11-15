@@ -6,9 +6,9 @@
 
 | Документ | О чём |
 |----------|--------|
-| [architecture.md](architecture.md) | Модули, границы, потоки данных, дерево проекта |
-| [configuration_guide.md](configuration_guide.md) | Что крутить в env и конфигах (режимы dev/prod, чат и база знаний, источник IP, журнал промахов, провайдеры и резерв OpenAI, лимиты, форма заявки, Метрика) |
-| [quickstart.md](quickstart.md) | Как поднять API чата, лендинг и форму заявки локально; пример `curl` для `/chat` |
+| [architecture.md](architecture.md) | Модули, границы, потоки данных (чат + оценщик ТЗ), дерево проекта |
+| [configuration_guide.md](configuration_guide.md) | Env и конфиги: режимы, чат/KB, estimate, estimator/pricing/analogs, LLM-задачи, форма заявки, Метрика |
+| [quickstart.md](quickstart.md) | API чата, лендинг, форма заявки; CLI `estimate` для ТЗ |
 | [deploy.md](deploy.md) | RU-хостинг sweb (сайт + форма заявки, пошагово), EU-бэкенд (S3) |
 | [manual_testing.md](manual_testing.md) | HITL: проба хостинга, заявки и почта, маски Метрики, классификация, аналоги, КП |
 

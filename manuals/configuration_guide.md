@@ -78,6 +78,58 @@
 
 Срок хранения журнала промахов указан в политике ПД (30 дней). Меняете `traces.retention_days` — меняйте и текст политики.
 
+### `estimate` (S2a)
+
+Одинаково в `dev` и `prod`. Неверное значение (неизвестный литерал, `votes` не 1/3, размер < 1) — бэкенд не стартует.
+
+| Ключ | Что значит | По умолчанию |
+|------|------------|--------------|
+| `clarification_policy` | `ask_now` — вопросы после оценки; `defer_in_kp` — сразу в «открытые» | `ask_now` |
+| `output_format` | формат КП с S2b: `html_blank` / `plain_text` | `html_blank` |
+| `max_clarification_rounds` | сколько раундов ответов (сайт: 1) | 1 |
+| `max_tz_chars` | максимум символов ТЗ | 12000 |
+| `max_parallel_items` | параллельные вызовы `estimate_items` | 6 |
+| `votes` | 1 или 3 (majority по фактам профиля) | 1 |
+| `config_dir` | корень YAML оценщика (`estimator/`, `pricing/`, `analogs/`) | `config` |
+
+## `config/estimator/`
+
+| Файл | Назначение |
+|------|------------|
+| `profile.yaml` | типы задач, словари фактов, пороги load, defaults, GPU-правило, сигнал→уровень |
+| `questions.yaml` | `min_price_impact`, `max_per_round`, тексты вопросов по полям профиля и volume |
+| `blocks.yaml` | LLM-виды блоков + `code_added` (`quality`, `pd_measures`, `deployment`) |
+| `stack_catalog.yaml` | правила стека (черновик research; `# status: draft` до ✅ владельца) |
+
+## `config/pricing/`
+
+| Файл | Назначение |
+|------|------------|
+| `catalog.yaml` | позиции сметы: base / per_unit / segments / tiers / manual, `profile_link`, `added_by` |
+| `rates.yaml` | `rate`, `k_agent`, `min_project_price`, доли теста/фиксов, pre-contract, buffer, adds, cap, rounding, `primary`, `changelog` |
+
+Калибровка владельца: правите `rate` / `k_agent` / нормы в `catalog.yaml` и добавляете строку в `changelog:` соответствующего файла (без автоподгона).
+
+## `config/analogs/analogs.yaml`
+
+| Ключ | Смысл |
+|------|--------|
+| `index_path` | Путь к `index.jsonl` (относительно корня репозитория) |
+| `top_k` | Сколько похожих строк брать в агрегаты |
+| `family_fallback` | Если в категории пусто — искать по `family` типа задачи |
+| `selfcheck.max_ratio` / `min_responses` | Флаг `above_market`, если цена выше медианы аналогов |
+| `confidence.*` | Пороги high / medium по числу похожих и сумме откликов |
+
+Индекс `data/analogs/index.jsonl` собирает `python -m dev.analogs_build build` (поля: `id`, `ai_scope`, `category`, `family`, `tags[]`, `budget_max`, `timeline_max_days`, `responses` — **без текста**). Нет файла → оценка всё равно считается (`confidence=low`).
+
+### Калибровка (владелец)
+
+1. Заморозить метки (`review-import` после правки `labels_review.csv`).
+2. `scripts/estimator/live_batch.sh eval-run` → `data/eval/results/estimator/<run_id>/report.md`.
+3. Смотреть доли price/days в полосе [0.5, 1.1] × `budget_max` / `timeline_max_days` (до `min_project_price`, поле `price_mid_raw`), по категориям и доле часов по семействам блоков.
+4. Править `config/pricing/rates.yaml` (`rate`, `k_agent`, …) и/или нормы в `catalog.yaml`; **обязательно** добавить строку в `changelog:` того файла.
+5. Повторить `eval-run` и сравнить отчёты (в отчёте — снимок rate / k_agent / голова changelog).
+
 ## `deploy/sweb/lead_config.json` — обработчик формы
 
 Профили `dev` / `prod`, оба содержат все ключи:
@@ -128,6 +180,10 @@
 |--------|----------|-----------|
 | `assistant_classify.yaml` | Классификатор чата (оффтоп / свой проект / вопрос по сайту, теги) | `qwen-flash`, `temperature: 0`, `max_tokens: 200`, `timeout_s: 30`, `json_object`, промпт `assistant_classify_v1.md` |
 | `assistant_answer.yaml` | Ответ по найденным записям KB | `qwen-flash`, `temperature: 0.3`, `max_tokens: 600`, `timeout_s: 30`, `json_object`, промпт `assistant_answer_v2.md` (v2: вопросы про VPN / обход блокировок всегда получают законный ответ из KB; v1 сохранён) |
+| `estimate_profile.yaml` | Факты профиля ТЗ | `qwen-plus`, `temperature: 0`, `max_tokens: 2000`, `timeout_s: 90`, `json_object`, `estimate_profile_v1.md` |
+| `estimate_blocks.yaml` | Виды блоков | `qwen-plus`, `temperature: 0`, `max_tokens: 800`, `timeout_s: 60`, `json_object`, `estimate_blocks_v2.md` |
+| `estimate_items.yaml` | Позиции каталога на блок | `qwen-flash`, `temperature: 0`, `max_tokens: 1000`, `timeout_s: 60`, `json_object`, `estimate_items_v2.md` |
+| `estimate_prelabel.yaml` | Dev pre-label (тот же schema/prompt, что profile) | `qwen-plus`, `timeout_s: 120` — владелец может сменить на более сильную модель |
 
 Модель выбирается **только** конфигом задачи, не хардкодом в коде маршрутов. Версия промпта = имя файла (`assistant_answer_v1`) — видна в логах и журнале промахов; новый текст промпта → новый файл `_v2` и правка task YAML.
 
@@ -148,10 +204,6 @@ uv run --locked python scripts/maintenance/prune_traces.py --dir <путь> --re
 ```
 
 По умолчанию каталог и срок — из `config/app.yaml` (`traces.dir`, `traces.retention_days`). Удаляются только `kb_miss/ГГГГ-ММ-ДД.jsonl` старше срока (по дате в имени), другие файлы не трогаются.
-
-## `config/pricing/` и `config/analogs/`
-
-Появятся на этапах оценки; в S0 могут отсутствовать.
 
 ## Аналитика (Яндекс Метрика)
 
