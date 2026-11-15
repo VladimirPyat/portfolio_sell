@@ -1,10 +1,12 @@
 # Contract: project profile (estimator classify → derived)
 
-Status: REFINED in stage 2a_v2 (Planner 2026-11-15) · was REFINED in stage 2a (2026-11-01).
+Status: REFINED in stage 2a_v2 estimator rewrite Phase A amended (Planner 2026-11-15) · was REFINED in stage 2a_v2 estimator rewrite Phase A · was REFINED in stage 2a_v2 · was REFINED in stage 2a.
 
 Changelog:
 - S2a: Facts from the LLM, conclusions from code; gate (AI + Python / TypeScript); task-type taxonomy; derived PD / deployment / accuracy / latency / load; defaults; questions via sensitivity.
 - **S2a_v2:** Align with APPROVED estimation rules + classification v5: **gates** before estimate; **domain = modality × mode** → 7 types + `free`; tags drive composer units; hard nodes + complexity tier; `simpler_possible`; clarification answers always redacted (EST-001). Legacy 17-type list may map → v5 types during migration.
+- **S2a_v2 estimator rewrite (Phase A DRAFT):** implementation split — LLM client returns `ProfileFacts` (Pydantic); `GatePolicy` + `TypeMatrix` + `ProfileDeriver` (code, config-injected) produce `Profile.derived`; evidence length and vocab drop counters via `EvidenceNormalizer` / `FactCoercer` with named limits (contract «≤ 200 chars» = config field, one place). Field-level schema unchanged.
+- **Phase A amended:** same field intent; package home is `estimator.domain` (derive/gate) + `adapters.llm_profile` (strict DTO, EST2-005); request answers via `contracts.requests` with question_key safety (EST2-001). Prompt/schema/vocab must be **adapted** to match — not assumed identical to current `estimate_profile_v2`.
 
 ## Purpose
 Turn a redacted ТЗ into a **stable** structured profile. The LLM extracts facts / signals from closed lists with evidence; code derives gate, type, tags defaults, hard nodes, and modifiers that change stack, units, hours, or KP mode. Feeds composer (`estimate_pipeline.md`), scoring (`scoring.md`), and KpDocument (`kp_document.md`).

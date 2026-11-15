@@ -114,10 +114,13 @@ Hosting-side paths (not in the repo): `public_html/` ← `ai_landing/` + thin ha
 | Folder | Purpose | Writer | Git |
 |---|---|---|---|
 | `config/app.yaml` | backend tunables by `APP_ENV` profile (`dev` / `prod`): log level, chat/estimate limits, CORS / `site_origin`; no secrets (D-028) | @Coder | tracked |
-| `config/llm/` | providers.yaml + per-task configs; no keys | @Coder | tracked |
+| `config/llm/` | **Infra only:** `providers.yaml` (+ optional shared transport defaults); no scenario task catalogs; no keys | @Coder | tracked |
+| `config/assistant/` | Assistant-domain config root (tracked); no secrets | @Coder | tracked |
+| `config/assistant/tasks/` | Assistant + smoke scenario LLM bindings (`assistant_classify`, `assistant_answer`, `smoke_*`); migrated from `config/llm/`; no keys | @Coder | tracked |
 | `config/pricing/` | `units.yaml` (S2a_v2), R1–R4 rates, legacy `catalog.yaml` until removed; no secrets | @Coder | tracked |
 | `config/analogs/` | tag vocabulary, category map | @Coder | tracked |
-| `config/estimator/` | profile/types/tag vocabularies, questions, risks catalog, stack catalog, normalize policy; no secrets (S2a ✅; S2a_v2 extends) | @Coder | tracked |
+| `config/estimator/` | categories (CSV preferred) / components / tags / stack / risks / normalize / questions (+ rewrite Config SSOT); flat CSV or YAML; no secrets | @Coder | tracked |
+| `config/estimator/tasks/` | All estimate_* scenario bindings incl. judge/prelabel; migrated from `config/llm/estimate_*`; no keys | @Coder | tracked |
 
 **Data (`data/`)**
 

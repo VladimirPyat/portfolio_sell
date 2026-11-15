@@ -1,11 +1,14 @@
 # Contract: estimate pipeline (estimator → analogs → pricing → proposal)
 
-Status: REFINED in stage 2a_v2 (Planner 2026-11-15) · was REFINED in stage 2a (2026-11-01) · was DRAFT (Architect v1.2.1; v1.3 note).
+Status: REFINED in stage 2a_v2 estimator rewrite Phase B instructions (Planner 2026-11-15) · was Phase A amended · was REFINED in stage 2a_v2 · was REFINED in stage 2a · was DRAFT (Architect v1.2.1; v1.3 note).
 
 Changelog:
 - v1.3 — CTA target is the site lead form (D-023), not Bitrix (D-027); `bitrix` stays only as a possible analog **tag**.
 - **S2a** — pipeline rebuilt for stability: profile (facts) → code rules → blocks → work items per block → code stack + scoring; analysis / architecture free text removed; clarification = price-sensitivity questions **after** the full estimate (replaces LLM-generated `questions[]`); web search off in S2a; S2 split into S2a (core + CLI + eval / calibration) and S2b (API / SSE, answer round, writer, КП HTML / plain text). Details → `project_profile.md`, `scoring.md`.
 - **S2a_v2** — mainline becomes **composer + units** (type template + tag rules); blocks/items LLM decomposition deprecated as default; fill **KpDocument** + deterministic plain-text render (`kp_document.md`); Phase 1 research stub / Phase 2 research+search + clarifications loop; **EST-001:** every clarification answer redacted before LLM; KP judge eval (dev) on TZ + rendered KP only.
+- **S2a_v2 estimator rewrite (Phase A DRAFT)** — same step table and owners; **internal** `src/estimator/` layout becomes facade + thin pipeline + `llm_steps` / `normalize` / `policy` / `compose` (see `plans/stage_2a_v2_estimator_rewrite.md`). Boundary types: Pydantic for LLM JSON + `EstimateResult`; stdlib dataclasses for step context / policy inputs. No change to step order, modes, or pricing ownership.
+- **S2a_v2 estimator rewrite (Phase A amended)** — **PARTIAL** rewrite: `domain/` ← `application/` ← `adapters/` (+ temporary `legacy/` → `.trash/`). Must-fix EST2-001…005. Details → `plans/stage_2a_v2_estimator_rewrite.md`.
+- **Phase A Q5/Q6 lock:** KP **fill/render** outside estimator (composition root); estimator produces typed **kp_inputs** / slot texts. **`estimate_modules`** + **`estimate_kp_slots`** implemented this wave (modules gated by complexity/unmatched; ≤1–2 catalog extras; slots mandatory for usable КП). Task bindings under `config/estimator/tasks/`.
 
 ## Purpose
 Turn a redacted ТЗ into a preliminary estimate and client КП text whose structure and numbers are reproducible: the LLM extracts facts / tags / short slot texts from closed lists; **code** composes units, chooses stack, computes hours and price, selects risks, and assembles КП from JSON. Modes change UX and render shape only — never pricing rules (D-006).
@@ -31,7 +34,10 @@ Turn a redacted ТЗ into a preliminary estimate and client КП text whose stru
 
 **Deprecated as mainline (S2a legacy):** `estimate_blocks` / `estimate_items` over `catalog.yaml`. May remain callable behind an explicit flag until removed; default CLI = composer.
 
-S2a_v2 entry: CLI (`python -m dev.eval estimate …` and/or `estimate-kp`) → JSON `EstimateResult` + `KpDocument` + rendered text.
+S2a_v2 entry: CLI (`python -m dev.eval estimate …` and/or `estimate-kp`) → JSON `EstimateResult` + `KpDocument` + rendered text. Library entry: `estimator` facade (`run_estimate` / current `estimate` — rename TBD in rewrite plan open questions).
+
+### Internal package (rewrite) — not a new product step
+Dependency direction: `estimator.domain` ← `application` ← `adapters`. Domain owns gate/derive/compose/stack/risk outcomes (`CompositionOutcome`, `SelectedRisk`, …) and must not import `llm` / `proposal` / loaders. Application service sequences ports; adapters wrap LLM, pricing, analogs, config load, proposal mapping. Legacy blocks/items live only under `legacy/` until removed. Limits from tracked config / named limits objects — never scattered magic numbers. Composer stack must come from a validated unit/layer catalog — **never** synthesize client-facing stack rows.
 
 ### Composer (step 4)
 Input: `Profile` (type + tags + derived) + optional LLM extras (`≤ 2` catalog unit keys, or `≤ 8` if `free`). Output: ordered units `{key, scale_param?, volume?, source: template|tag|llm_extra|custom|code}`. No hours in this step. Unmatched domain → research stub (Phase 1) or research agent (Phase 2) per `scoring.md` / estimation rules.
@@ -55,8 +61,8 @@ Pure rules over profile modifiers + units. First match; ≤ 2 options («либ�
 | Task YAML | Role | Phase |
 |---|---|---|
 | `estimate_profile` / `estimate_classify` | facts, type, tags, IO/risk signals | 1 |
-| `estimate_modules` (optional) | capped extras / scale hints | 1 |
-| `estimate_kp_slots` | inputs/outputs/proposals wording | 1 |
+| `estimate_modules` | gated polish: ≤1–2 **catalog** extras after compose (high complexity / unmatched only) | 1 (this wave) |
+| `estimate_kp_slots` | mandatory short texts → kp_inputs (inputs/outputs/TZ-deviations/risk hooks); fill/render still outside | 1 (this wave) |
 | `estimate_risk_score` (optional) | applicability per risk key | 1 |
 | `estimate_kp_judge` | eval only: scores on TZ+KP text | 1 (dev) |
 | `estimate_research` | draft rule from abstract search | 2 |

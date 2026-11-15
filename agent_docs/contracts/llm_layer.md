@@ -1,6 +1,6 @@
 # Contract: llm layer
 
-Status: REFINED in stage 1 (Planner 2026-10-31) · was REFINED in stage 0 · pattern → `llm-wrapper-design`
+Status: REFINED in stage 1 (Planner 2026-10-31) · open-point note estimator rewrite Phase A 2026-11-15 · was REFINED in stage 0 · pattern → `llm-wrapper-design`
 
 Changelog:
 - S0: Qwen **flash** + **plus** registered; model choice **only via task YAML** / `providers.yaml` (never hardcoded in app logic). Live smoke ≥1 Qwen.
@@ -33,3 +33,4 @@ Offline: mocked transport (respx) — multi-message order, JSON mode flag passed
 
 ## Open points
 OpenAI model id + key availability (owner); provider JSON-mode support verified at implement time (fallback: instruct JSON in prompt + strict parse); native search (S2).
+- **Estimator rewrite Phase A Q10 LOCKED (2026-11-15):** `config/llm/` = providers (+ shared defaults) only. Estimate tasks → `config/estimator/tasks/`; assistant + smoke → `config/assistant/tasks/`. Table paths above are **legacy until Phase B migration**; see `plans/stage_2a_v2_estimator_rewrite.md` §8.3a / §9.

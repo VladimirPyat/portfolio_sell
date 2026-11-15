@@ -1,23 +1,55 @@
 # Classification v5 — gate → modality × mode → tags → tier
 
-Status: DRAFT for owner ✅ (2026-11-10). Supersedes `stage_2a_task_types_v2.md` (v4). Single purpose: a **predictable estimate** (stack + hours). Categories only pick the stack skeleton; tags pick work items and volumes; tiers explain complexity / scale in the КП and the calibration report.
+Status: DRAFT for owner ✅ (2026-11-10); **algorithm + per-type clarifications amended 2026-11-15**. Supersedes `stage_2a_task_types_v2.md` (v4). Single purpose: a **predictable estimate** (stack + hours). Categories only pick the stack skeleton; tags pick work items and volumes; tiers explain complexity / scale in the КП and the calibration report.
 
-## 0. Pipeline shape (proposal)
+## 0. Classification algorithm (mandatory order)
 
-1. **LLM extracts** gate, modality, mode, tags — closed vocabularies + evidence (as `ProfileFacts` now).
-2. **Code builds** the estimate: type template (skeleton items) + tag rules (add / remove items, volumes) + defaults for unknown tags.
-3. **No free LLM item picking.** The current `estimate_blocks` / `estimate_items` steps are where the «kitchen sink» comes from. They go away; at most an optional «extras» step with a hard cap, if we keep one at all.
-4. Unknown tag → historical eval: **default** (§5); live dialog: **question**, ranked by price effect (existing sensitivity).
+The classifier (LLM facts → code) **must** follow this order. Every decision carries a short **reason** and a **quote** (≤200 chars) from the ТЗ, or `null` if inferred with no quote.
+
+```text
+1. GATE — if any gate fires → stop (no price). Else continue.
+2. PRIMARY MODALITY — what the system mainly consumes:
+     text | voice | vision
+   (photo and video both → vision; tables/PDF/web → text; calls/audio → voice)
+3. MODE — how processing is organized:
+     dialog | documents | agent | stream
+4. TYPE = lookup(modality × mode) in the matrix (§4). Collapses in §4 header.
+5. TAGS — only closed enums for that type; unknown → default (§5).
+6. free — ONLY if AI is clearly in scope but no matrix cell fits after honest modality/mode.
+   Do not use free when vision+photo/sketch → image_analysis, or vision+camera archive/live → video_stream.
+```
+
+### Mode quick tests (apply after modality)
+
+| Ask | If yes → mode |
+|---|---|
+| Does a person converse turn-by-turn and get answers in the chat/call? | `dialog` |
+| Are files/records/images/videos processed without a conversation (batch, upload, schedule, archive)? | `documents` (for video **archive** still use type `video_stream` with tag `live_or_archive=archive` — see §4.7) |
+| Continuous live cameras / realtime monitoring? | `stream` |
+| Multi-step tool chain / outbound to third parties with little per-step human approval? | `agent` |
+
+**Tie-breaks:** messenger only as upload channel → not `dialog`. Sketch/photo → parameters → report = `vision` + `documents` = **`image_analysis`**, not `free`. Camera archive + people/events = `vision` + archive handling = **`video_stream`** (`live_or_archive=archive`), not `free`.
+
+### Pipeline shape (estimate)
+
+1. **LLM extracts** gate, modality, mode, type (or enough to derive type), tags — closed vocabularies + evidence quote + one-line reason.
+2. **Code** maps modality×mode → type (matrix); builds units from type template + tag rules.
+3. **No free LLM item picking** for hours.
+4. Unknown tag → historical eval: **default** (§5); live dialog: **question**.
 
 ## 1. Gates (before classification; no price)
 
-| Gate | Criteria |
-|---|---|
-| `content_generation` | articles / posts / auto-posting, content agents, image / video generation |
-| `no_ai` | no AI; AI «для галочки» (thin wrapper over the OpenAI API, «set up a ChatGPT project»); real tabular ML (recsys, time-series forecasting, scoring) |
-| `unclear` | AI mentioned, task not formulated (vacancy without a task, «нужны ИИ-агенты») → owner reply «опишите задачу чётче» |
-| `scam_illegal` | mass registrations, multi-account outreach / spam, fake reviews, password / account theft, bypassing blocks / antifraud / captchas, scraping personal data |
-| `stack_not_supported` | development explicitly required in a language other than Python / TypeScript (existing rule) |
+Four refusal gates (+ stack). **If a gate fires, do not assign a work type** (`chat_bot` / `video_stream` / …) — set `gate_signal` and stop.
+
+| Gate | Criteria | Explicit examples (decline) |
+|---|---|---|
+| `content_generation` | Making **media/copy as the product**, not analysing inputs for business decisions | Articles / posts / content-factory / auto-posting; **image or video generation** (Reels, «ролик как из фильма», marketing cards); **video avatars** / lipsync / digital humans; **voice cloning** / one-shot TTS of a greeting or character; «озвучить поздравление» |
+| `no_ai` | No real AI product, or AI «для галочки»; classic ML outside our profile | FSM bot / forms without LLM; thin ChatGPT/OpenAI wrapper; «set up a ChatGPT project»; **Make / n8n / WordPress module mapping** with no AI logic to build; install local GGUF + API bridge only; real tabular ML (recsys, forecasting, scoring) |
+| `unclear` | AI mentioned, task not formulated | Vacancy without a task; «нужны ИИ-агенты» with no workflow → owner reply «опишите задачу чётче» |
+| `scam_illegal` | Mass abuse / fraud / account theft | Mass registrations, multi-account spam, fake reviews, password theft, bypassing captcha/antifraud, scraping personal data |
+| `stack_not_supported` | Client **requires** app development outside Python / TypeScript | Explicit «пишем только на C++/PHP/…» (API integration with a foreign stack stays in scope) |
+
+**Not** `content_generation`: photo/sketch → measurements/price (`image_analysis`); camera live/archive → events/faces (`video_stream`); call archive → STT/summary (`speech_analytics`); live call/voice **dialog** with a customer (`voice_bot`).
 
 ## 2. Level 1 — modality (what comes in)
 
@@ -132,6 +164,21 @@ Skeleton: RTSP / archive ingest → detector / tracker → events → output + G
 | `live_or_archive` | archive / live | archive | 0 / 2 |
 | `events` | ≤ 3 / 4–10 / 10+ | ≤ 3 | 0 / 1 / 2 |
 | `identification` | no / yes (faces / plates) | no | 0 / 2 (+ biometrics PD) |
+
+### 4.8 Per-type clarifications (when to pick / when not)
+
+| Type | Pick when | Do **not** confuse with |
+|---|---|---|
+| **`chat_bot`** | Person chats (Telegram/widget/…); answers from FAQ/catalog/scenario; main value = dialog | FSM booking **without** AI → gate `no_ai`. Catalog Q&A in chat = chat_bot, not `documents_pipeline` |
+| **`documents_pipeline`** | Text/docs/tables in → extract/classify/match/fill → table/report out; **no** conversational loop as the product | Photos of docs with OCR still OK here if core is fields/text. Pure photo→measurements without doc pipeline → `image_analysis` |
+| **`agent`** | Multi-step tools, outbound to third parties, long-running state, approvals | Simple one-shot LLM classify/extract → `documents_pipeline`. Chat with light tools → still `chat_bot` unless ≥3 autonomous tool steps dominate |
+| **`voice_bot`** | Spoken **dialog** (in/out calls or web voice), barge-in / turns | Batch call **analytics** / STT→report → `speech_analytics`. **Voice clone / one-shot TTS / character озвучка** → gate `content_generation` (not voice_bot) |
+| **`speech_analytics`** | Recordings / call archive → STT (+diarization) → summary/checklist/CRM fields | Live robot that answers the client → `voice_bot`. Pure TTS without analysis → `content_generation` |
+| **`image_analysis`** | **Photos, sketches, scans as images** → labels / parameters / measurements / match → report. Example: metal price by photo/sketch | Marketing image gen, product cards «нарисовать», style transfer for ads → gate `content_generation` |
+| **`video_stream`** | Cameras: **live** or **archive** video → events / tracks / presence / faces. Example: archive vs СКУД | Still photos → `image_analysis`. Reels / film clip / avatar / lipsync / «сгенерировать видео» → gate `content_generation` (never `video_stream`) |
+| **`free`** | AI task that truly fits no cell after applying modality×mode honestly | **Forbidden dump**: photo/sketch pricing, camera archive, STT batch — those have types. Content gen / no_ai / unclear → **gates**, not `free` |
+
+Worked anchors (owner samples): cosmetics Telegram consultant → **`chat_bot`**; metal by photo/sketch → **`image_analysis`**; camera archive + СКУД → **`video_stream`** (`archive`, identification as tagged).
 
 ## 5. Defaults policy (historical eval)
 

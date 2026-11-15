@@ -1,6 +1,6 @@
 # System design
 
-Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Planner notes 2026-10-31 (stage 1): kb / assistant / api chat / guard limits / core config sections / widget refined — details in `plans/stage_1.md` and contracts `kb.md`, `assistant.md`, `http_api.md`, `guard.md`, `content.md`, `llm_layer.md`; D-004 / D-012 / D-029 folded into masterplan v1.4 (KB-miss log 30 d, in-memory sessions, disclosure). Planner notes 2026-11-01 (stage 2a): estimator rebuilt as profile (facts) → code rules → blocks → work items → code stack + scoring; analogs = self-check; S2 split S2a / S2b (pending masterplan update) — details `plans/stage_2a.md`, contracts `project_profile.md`, `scoring.md`, `estimate_pipeline.md`. Planner notes 2026-11-15 (stage 2a_v2): composer + units + R1–R4 replace blocks/items mainline; KpDocument plain-text; KP judge eval; Phase 1/2 clarifications+research — `plans/stage_2a_v2.md`, `kp_document.md`. Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
+Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Planner notes 2026-10-31 (stage 1): kb / assistant / api chat / guard limits / core config sections / widget refined — details in `plans/stage_1.md` and contracts `kb.md`, `assistant.md`, `http_api.md`, `guard.md`, `content.md`, `llm_layer.md`; D-004 / D-012 / D-029 folded into masterplan v1.4 (KB-miss log 30 d, in-memory sessions, disclosure). Planner notes 2026-11-01 (stage 2a): estimator rebuilt as profile (facts) → code rules → blocks → work items → code stack + scoring; analogs = self-check; S2 split S2a / S2b (pending masterplan update) — details `plans/stage_2a.md`, contracts `project_profile.md`, `scoring.md`, `estimate_pipeline.md`. Planner notes 2026-11-15 (stage 2a_v2): composer + units + R1–R4 replace blocks/items mainline; KpDocument plain-text; KP judge eval; Phase 1/2 clarifications+research — `plans/stage_2a_v2.md`, `kp_document.md`. Planner notes 2026-11-15 (estimator rewrite, Phase A amended²): **PARTIAL** + `domain/` ← `application/` ← `adapters/`; **Config SSOT** — categories (`is_rejected`), components, units/rates in YAML/JSON only; `DomainCatalog` + `PromptBuilder`; no runtime MD rule parse; EST2-001…005 — `plans/stage_2a_v2_estimator_rewrite.md` §8. Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
 
 ## Data flow
 
@@ -51,13 +51,13 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Open: none for S1 (trace retention = config + `scripts/maintenance/prune_traces.py`; server cron in S3).
 
 ### llm
-- Purpose: transport + task configs per `llm-wrapper-design`; provider registry; tasks (assistant, classify+tag, analyse, architect, effort, judge, tag_analogs); versioned prompts; search adapter (Serper + native).
-- Inputs: task name, messages, optional tools/schema.
+- Purpose: transport + **provider registry** per `llm-wrapper-design`; versioned prompt **skeletons**; search adapter (Serper + native).
+- **Config split (Phase A Q10 LOCKED):** `config/llm/` = **providers + optional shared transport defaults only**. Scenario bindings: **`config/estimator/tasks/`** (all `estimate_*` incl. judge/prelabel); **`config/assistant/tasks/`** (`assistant_classify`, `assistant_answer`, `smoke_*`). `PromptBuilder` + DomainCatalog for estimate prompts under `src/llm/prompts/`.
+- Inputs: task name → domain task dir → provider resolve; messages; optional tools/schema.
 - Outputs: text or structured object; search `{title, url, snippet}`.
 - Success: live smoke per provider; schema-validated structured output; retries on transient errors.
-- S0 model intent: task YAML selects `qwen-flash` (smoke + assistant) or `qwen-plus` (TZ/КП later); ids verified at implement time.
-- S1 (→ `contracts/llm_layer.md`): multi-message call + `json_object` output; tasks `assistant_classify`, `assistant_answer` (start: qwen flash; OpenAI by YAML once the owner names the model id); prompt version in `LlmResponse` for logs.
-- Open: native search per provider; exact model id strings; second-provider live smoke when keys exist.
+- S1 assistant tasks: paths update to `config/assistant/tasks/` in `contracts/llm_layer.md` / manuals during Phase B.
+- Open: native search; model id strings; second-provider live smoke.
 
 ### guard
 - Purpose: same redaction as the widget; length caps; per-IP-hash daily counters (chat 20, estimate 1).
@@ -125,15 +125,23 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Open: delivery of the index to the EU server (S3).
 
 ### estimator
-- **S2a_v2 (mainline):** classify/facts (LLM) → profile rules + gate (code) → **composer** (type template + tag rules → units) → stack by units → `pricing` (R1–R4) → risk gate → questions/defaults → **KpDocument** fill → plain-text render. Phase 1: research stub (`custom_unit` / complex mode); Phase 2: clarifications loop + research+search. Contracts `project_profile.md`, `estimate_pipeline.md`, `scoring.md`, `kp_document.md`. Plan `plans/stage_2a_v2.md`.
-- **S2a legacy (deprecated default):** profile → blocks → items → normalize → stack → score; kept behind flag until removed. CR-001 EST-001 must redact clarification answers on **any** path still callable.
-- Modes (D-020) + round cap (D-021): clarification UX only — not a second pricing pipeline. CLI in 2a_v2; API / SSE in S2b.
-- Success: offline composer fixtures; EST-001 PD tests; KP text without hour tables; KP judge on sample TZs; no order-base disclosure (D-007); no ₽/hours from LLM (D-006).
-- Open: SSE answer-round wire (S2b); T-1 references (deferred).
+- **S2a_v2 (mainline behavior):** classify/facts (LLM) → profile rules + gate (code) → **composer** (type template + tag rules → units) → stack by units → `pricing` (R1–R4) → risk gate → questions/defaults → **KpDocument** fill → plain-text render. Phase 1: research stub (`custom_unit` / complex mode) must actually fire for unmatched/`free` (EST2-002); Phase 2: clarifications + research+search. Contracts `project_profile.md`, `estimate_pipeline.md`, `scoring.md`, `kp_document.md`. Product plan `plans/stage_2a_v2.md`.
+- **Package rewrite (Phase A → `plans/stage_2a_v2_estimator_rewrite.md` §5 Simplified A + §7.0 Q3):** **PARTIAL** replacement. Layers: `domain/` ← `application/` ← `adapters/`. Kickoff: quarantine current tree under temporary `legacy/` (read-as-example only); rewrite exit: **`mv legacy/ → .trash/`** (no permanent legacy; blocks/items die). Enums+dataclasses in few domain modules; **no `src/estimator/contracts/`**. Public API: `estimate` + `run_estimate` aliases.
+  - `domain/` — models, profile derive/gate, composition, stack, risks, catalog; no `llm` / `proposal` / loaders.
+  - `application/` — service, ports, policies, `PromptBuilder`, **`build_kp_inputs`** (typed slot payload for proposal).
+  - `adapters/` — llm_profile, input_prep, pricing/analogs/config_loader. **Q5:** fill/render only at composition root. **Q6:** wire `estimate_modules` (gated ≤1–2 catalog extras) + `estimate_kp_slots` (mandatory texts) via `config/estimator/tasks/` + PromptBuilder.
+  - **Config SSOT (§8):** (1) **`categories.csv` (preferred)** or YAML — `is_rejected`, **`modality`+`mode` on each row** (no type_matrix); (2) components CSV/YAML; (3) units + separate rates YAML. Flat tables CSV|YAML → same DomainCatalog; nested rules stay YAML. Tags/stack/risks/limits/derived; tasks under `config/estimator/tasks/`; `config/llm/` = providers only. No MD rule parse; no business catalogs in Python.
+  - **Retain:** input redaction core, pricing curve **algorithms**, analogs aggregates, composer idea. **Adapt:** YAML schemas + profile/modules/slots prompt skeletons. **Discard:** draft legacy `stack_catalog.yaml`, fabricated stack; blocks/items with legacy→`.trash/`.
+  - **Must-fix (EST2-001…005):** question_key safety; `custom_unit` for free/unmatched; no synthetic stack; typed config validation; strict LLM DTOs.
+  - Internal context = frozen dataclasses/enums; wire/config/LLM = Pydantic. Hours in `pricing/`; KP render in `proposal/` (outside domain).
+- **S2a legacy:** isolate under `legacy/`, then remove — not ported into `domain/`.
+- Modes (D-020) + round cap (D-021): clarification UX only. CLI in 2a_v2; API / SSE in S2b.
+- Success: goldens + EST2 + Config SSOT load-time checks; EST-001 PD tests; no fabricated stack; KP without hour tables; D-007/D-006; `check.sh` green.
+- Open: remaining Phase A questions in rewrite plan §9; SSE (S2b); T-1 deferred.
 
 ### pricing
 - Purpose: deterministic hours → ₽ / calendar from **units** + rate classes. Modes must not move final ₽ into the LLM. Analogs internal only (D-007).
-- **S2a_v2:** `units.yaml` + R1–R4 / org rates; √/anchor volume curves; risk reserve; KP exposes term+price strings only (`scoring.md`). Policy (caps, code-added units) in tracked config (EST-002). Unit keys globally unique (PRICE-001 spirit).
+- **S2a_v2 / rewrite Config SSOT:** `units.yaml` + R1–R4 / org rates (+ calendar/stage/reserve coeffs in rates or `policy.yaml`); √/anchor **formulas** in code, **numbers** in YAML; KP term/price strings only (`scoring.md`). Unit keys globally unique (PRICE-001). Loaded into estimator `DomainCatalog` via pricing adapter.
 - **S2a legacy:** `catalog.yaml` items × adds × k_agent — not extended as mainline.
 - Success: unit tests; determinism; fixture bands for samples a/b/c.
 

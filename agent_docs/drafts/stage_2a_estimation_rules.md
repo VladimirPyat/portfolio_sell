@@ -4,7 +4,7 @@ Status: **APPROVED** by owner 2026-11-13 (dialog). Details in `stage_2a_classifi
 
 ## Stage 1 — Classification (domain, complexity)
 
-1. **Gate** (no estimate, fixed reply + lead form): `content_generation`, `no_ai` (incl. AI «для галочки», real tabular ML), `unclear` («опишите задачу чётче»), `scam_illegal` (mass registrations, spam, fake reviews, account theft, bypassing blocks), `stack_not_supported`.
+1. **Gate** (no estimate, fixed reply + lead form): `content_generation` (articles/posts/auto-posting; image/video gen; video avatars/lipsync; voice cloning / one-shot TTS), `no_ai` (AI «для галочки», FSM without LLM, Make/n8n/WordPress wiring without AI logic, local-model install+API bridge only, real tabular ML), `unclear` («опишите задачу чётче»), `scam_illegal` (mass registrations, spam, fake reviews, account theft, bypassing blocks), `stack_not_supported`. Details: `stage_2a_classification_v5.md` §1.
 2. **Domain = modality × mode**:
    - modality: text / voice / vision (+ `extra_modalities[]`);
    - mode: dialog / documents (not realtime) / agent (intermediate stages, own actions) / stream (realtime cameras);
