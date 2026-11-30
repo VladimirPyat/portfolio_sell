@@ -19,7 +19,7 @@ One entry point for every model call and web search; provider switch by config o
 - Search hits `{title, url, snippet}` when enabled (not used in S1).
 
 ## Errors
-Missing key of selected provider → fail at engine create (`ValueError`, no silent fallback). Transient (5xx, 429, connection, timeout after `timeout_s`) → `retries` attempts in total (SDK retries disabled) then typed `LlmUnavailable` (mapped by api to `provider_unavailable`). Logs: sizes, tokens, latency, task, model, prompt version — never message bodies.
+Missing key / bad task YAML / missing prompt → `LlmConfigError` at engine create; in `APP_ENV=prod` also fail-fast at app startup (`require_tasks_ready`). Transient (5xx, 429, connection, timeout after `timeout_s`) → `retries` attempts in total (SDK retries disabled) then `LlmTransportError` / alias `LlmUnavailable` (api → `provider_unavailable`). Permanent provider 4xx (except 429) → `LlmProviderRejected`; invalid structured output after repair → `LlmResponseInvalid` (both api → `internal`). Logs: sizes, tokens, latency, task, model, prompt version, error `code` — never message bodies.
 
 ## Tasks (S1)
 | Task YAML | Prompt | Output | Start model |

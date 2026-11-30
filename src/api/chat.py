@@ -18,7 +18,13 @@ from assistant import Assistant
 from core.logging_setup import get_logger
 from core.settings import AppProfile
 from guard import DailyLimiter, check_size, redact_text
-from llm.client import LlmUnavailable
+from llm.errors import (
+    LlmConfigError,
+    LlmError,
+    LlmProviderRejected,
+    LlmResponseInvalid,
+    LlmTransportError,
+)
 
 log = get_logger(__name__)
 
@@ -72,8 +78,19 @@ def _deps(request: Request) -> ChatDeps:
     return deps
 
 
+def _map_llm_error(exc: LlmError) -> tuple[int, str]:
+    """Публичный код без деталей провайдера: только retryable transport → 503."""
+    if isinstance(exc, LlmTransportError):
+        return 503, "provider_unavailable"
+    # Config / permanent rejection / invalid structured output → internal (no provider leak).
+    if isinstance(exc, (LlmConfigError, LlmProviderRejected, LlmResponseInvalid)):
+        return 500, "internal"
+    return 500, "internal"
+
+
 @router.post("/chat")
 def chat(body: ChatRequest, request: Request) -> JSONResponse:
+    """Принять одно сообщение; лимит и редакция на сервере; ответ ассистента или код ошибки."""
     deps = _deps(request)
     ip = resolve_client_ip(request, deps.profile.ip)
     size_error = check_size(body.message, deps.profile.chat.max_message_chars)
@@ -90,9 +107,12 @@ def chat(body: ChatRequest, request: Request) -> JSONResponse:
     try:
         session_id = deps.assistant.sessions.ensure(body.session_id)
         result = deps.assistant.handle(session_id, text)
-    except LlmUnavailable:
-        log.warning("chat_error code=provider_unavailable")
-        return _error(503, "provider_unavailable", chat_left=chat_left, session_id=session_id)
+    except LlmError as exc:
+        status, code = _map_llm_error(exc)
+        log.warning("chat_error code=%s llm_code=%s", code, exc.code)
+        if code == "provider_unavailable":
+            return _error(status, code, chat_left=chat_left, session_id=session_id)
+        return _error(status, code)
     except Exception as exc:
         # Mapped to `internal`; only the class name is logged (messages may carry user text).
         log.error("chat_error code=internal err_type=%s", type(exc).__name__)
@@ -113,6 +133,7 @@ def chat(body: ChatRequest, request: Request) -> JSONResponse:
 
 @router.post("/chat/miss/{miss_id}/form_sent")
 def form_sent(miss_id: str, body: FormSentRequest, request: Request) -> JSONResponse:
+    """Идемпотентная отметка, что вопрос из промаха ушёл через форму заявки."""
     deps = _deps(request)
     session_id = _session_or_none(body.session_id)
     if not MISS_ID_RE.fullmatch(miss_id) or session_id is None:

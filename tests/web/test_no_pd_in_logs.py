@@ -139,3 +139,14 @@ def test_mixed_conversation_leaves_no_pd_or_ip(
     assert miss["miss_id"] not in "\n".join(line for line in lines if line.startswith("access "))
     # 5) no salt/hash-like 64-hex strings in logs
     assert not re.search(r"\b[0-9a-f]{64}\b", log_blob)
+    # 6) failed turns emit structured chat_turn failure metadata (API-002)
+    turns = []
+    for line in lines:
+        if line.startswith("chat_turn "):
+            turns.append(json.loads(line.split(" ", 1)[1]))
+    failures = [t for t in turns if t.get("outcome") == "failure"]
+    assert failures, "expected at least one failed-turn chat_turn event"
+    for rec in failures:
+        assert "error_code" in rec and "failed_step" in rec and "duration_ms" in rec
+        assert "session_id" not in rec
+        assert USER_MARKER not in json.dumps(rec)

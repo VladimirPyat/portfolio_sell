@@ -11,6 +11,7 @@ import pytest
 from assistant.pipeline import REPAIR_MESSAGE, filter_reply_links
 from core.settings import ChatConfig
 from llm.client import LlmUnavailable
+from llm.errors import LlmResponseInvalid
 from tests.chat_support import UNAVAILABLE, all_miss_records, answer, classify
 
 from .conftest import LEAD, Rig, build_rig
@@ -149,11 +150,11 @@ def test_classify_fenced_json_accepted(rig: Rig) -> None:
     assert len(rig.cls.calls) == 1
 
 
-def test_answer_invalid_twice_raises_unavailable(rig: Rig) -> None:
+def test_answer_invalid_twice_raises_response_invalid(rig: Rig) -> None:
     rig.cls.push(classify(tags=["budget"]))
     rig.ans.push("nope", {"answered": True, "reply": ""})
     sid = rig.assistant.sessions.ensure(None)
-    with pytest.raises(LlmUnavailable):
+    with pytest.raises(LlmResponseInvalid):
         rig.assistant.handle(sid, "Сколько стоит?")
     assert len(rig.ans.calls) == 2
     window = rig.assistant.sessions.get_window(sid, 40, 10_000)
@@ -252,13 +253,32 @@ def test_chat_turn_log_metadata_only(rig: Rig, caplog: pytest.LogCaptureFixture)
     turn = [line for line in lines if line.startswith("chat_turn ")]
     assert len(turn) == 1
     record = json.loads(turn[0].split(" ", 1)[1])
-    assert set(record) == {"ts", "event", "intent", "kind", "action", "tags_n",
+    assert record["outcome"] == "success"
+    assert set(record) == {"ts", "event", "outcome", "intent", "kind", "action", "tags_n",
                            "retrieved_n", "answered", "classify_fallback", "models", "prompts",
                            "tokens", "duration_ms"}
     blob = "\n".join(lines)
     assert "УНИКАЛЬНЫЙ_ВОПРОС" not in blob and "СЕКРЕТНЫЙ_ОТВЕТ" not in blob
     assert "fx-pricing-cost" not in blob
     assert sid not in blob
+
+
+def test_chat_turn_failure_log_metadata_only(rig: Rig, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    rig.cls.push(UNAVAILABLE)
+    with pytest.raises(LlmUnavailable):
+        rig.assistant.handle(None, "УНИКАЛЬНЫЙ_СБОЙ +79991234567")
+    turn = [r.getMessage() for r in caplog.records if r.getMessage().startswith("chat_turn ")]
+    assert len(turn) == 1
+    record = json.loads(turn[0].split(" ", 1)[1])
+    assert record["outcome"] == "failure"
+    assert record["failed_step"] == "classify"
+    assert record["error_code"] == "llm_transport"
+    assert "duration_ms" in record
+    assert "session_id" not in record
+    blob = turn[0]
+    assert "УНИКАЛЬНЫЙ_СБОЙ" not in blob
+    assert "+79991234567" not in blob
 
 
 def test_chat_turn_log_session_id_debug_flag(tmp_path: Path,

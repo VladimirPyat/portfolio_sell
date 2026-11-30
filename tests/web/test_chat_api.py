@@ -166,10 +166,12 @@ def test_provider_unavailable_503_counted(api: Api) -> None:
     assert "fake provider down" not in resp.text
 
 
-def test_answer_invalid_after_repair_503(api: Api) -> None:
+def test_answer_invalid_after_repair_500(api: Api) -> None:
     api.cls.push(classify(tags=["budget"]))
     api.ans.push("garbage", "still garbage")
-    assert api.chat("Сколько стоит?").status_code == 503
+    resp = api.chat("Сколько стоит?")
+    assert resp.status_code == 500
+    assert resp.json() == {"error": "internal"}
 
 
 def test_internal_500_without_details(api: Api) -> None:

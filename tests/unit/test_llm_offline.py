@@ -11,6 +11,7 @@ import pytest
 
 from core.settings import Settings
 from llm.client import LazyTaskClient, LlmUnavailable, create_task_client
+from llm.errors import LlmConfigError, LlmProviderRejected, LlmTransportError
 
 
 def _completion_payload(content: str = "pong") -> dict:
@@ -201,7 +202,7 @@ def test_task_timeout_override_and_validation(tmp_path, monkeypatch: pytest.Monk
     (llm_dir / "t_zero.yaml").write_text(base + "timeout_s: 0\n", encoding="utf-8")
     assert load_task(tmp_path, "t_default").timeout_s == DEFAULT_TIMEOUT_S == 30
     assert load_task(tmp_path, "t_custom").timeout_s == 7
-    with pytest.raises(ValueError, match="timeout_s"):
+    with pytest.raises(LlmConfigError, match="timeout_s"):
         load_task(tmp_path, "t_zero")
 
     seen: list[dict] = []
@@ -234,7 +235,7 @@ def test_non_retryable_4xx_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
         return httpx.Response(401, json={"error": {"message": "bad key"}})
 
     client, sleeps = _json_client(monkeypatch, handler)
-    with pytest.raises(LlmUnavailable):
+    with pytest.raises(LlmProviderRejected):
         client.chat_messages([{"role": "user", "content": "u"}])
     assert calls["n"] == 1 and sleeps == []
 
@@ -273,13 +274,13 @@ def test_no_bodies_in_logs(monkeypatch: pytest.MonkeyPatch,
     assert "llm_ok" in blob and "prompt=assistant_answer_v2" in blob
 
 
-def test_lazy_client_without_key_raises_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_lazy_client_without_key_raises_config_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("QWEN_API_KEY", raising=False)
     base = Settings()
     settings = Settings.model_construct(qwen_api_key=None, config_dir=base.config_dir,
                                         repo_root=base.repo_root)
     lazy = LazyTaskClient("assistant_classify", settings)  # type: ignore[arg-type]
-    with pytest.raises(LlmUnavailable):
+    with pytest.raises(LlmConfigError):
         lazy.chat_messages([{"role": "user", "content": "u"}])
 
 
@@ -303,5 +304,26 @@ def test_missing_key_fail_fast(monkeypatch: pytest.MonkeyPatch) -> None:
         config_dir=base.config_dir,
         repo_root=base.repo_root,
     )
-    with pytest.raises(ValueError, match="QWEN_API_KEY"):
+    with pytest.raises(LlmConfigError, match="QWEN_API_KEY"):
         create_task_client("smoke_chat", settings=settings)
+
+
+def test_provider_model_alias_resolved(monkeypatch: pytest.MonkeyPatch) -> None:
+    from llm.config import ProviderConfig
+
+    provider = ProviderConfig(
+        name="qwen",
+        base_url="https://example.test/v1",
+        default_model="qwen-flash",
+        api_key_env="QWEN_API_KEY",
+        models={"flash": "qwen-flash", "plus": "qwen-plus"},
+    )
+    assert provider.resolve_model("flash") == "qwen-flash"
+    assert provider.resolve_model("qwen-plus") == "qwen-plus"
+    assert provider.resolve_model("qwen-flash") == "qwen-flash"
+    with pytest.raises(LlmConfigError):
+        provider.resolve_model("unknown-model")
+
+
+def test_transport_error_is_unavailable_alias() -> None:
+    assert issubclass(LlmUnavailable, LlmTransportError) or LlmUnavailable is LlmTransportError

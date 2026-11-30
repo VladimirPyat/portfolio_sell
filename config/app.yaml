@@ -3,6 +3,9 @@
 # estimate_limit_per_day: 0 = unlimited (S2 hook); chat_limit_per_day must be >= 1.
 # Relative paths (kb.content_dir, traces.dir) resolve against the repo root.
 # ip.source: direct | trusted_proxy | ru_proxy_hash (reserved, rejected in S1).
+# Production behind a reverse proxy MUST use trusted_proxy + non-empty trusted_proxies
+# (exact proxy CIDR is an owner decision — see agent_docs/reports/BLOCKED.md API-001).
+# Until that topology is chosen, prod keeps ip.source=direct and logs ip_topology_unset at load.
 # chat.log_session_id: debug only (adds session_id to the chat_turn log line); must be false in prod.
 
 dev:

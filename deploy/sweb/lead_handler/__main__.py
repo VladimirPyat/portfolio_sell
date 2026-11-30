@@ -23,7 +23,7 @@ from lead_handler.config import (
     missing_required_keys,
 )
 from lead_handler.delivery import flush_spool
-from lead_handler.envfile import EnvSnapshot, load_environment
+from lead_handler.envfile import EnvFileError, EnvSnapshot, load_environment
 from lead_handler.fsutil import ensure_private_dir
 from lead_handler.ids import new_lead_id
 from lead_handler.log import MetaLog
@@ -173,7 +173,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     app_dir = DEFAULT_APP_DIR
-    snapshot = load_environment(app_dir, os.environ)
+    try:
+        snapshot = load_environment(app_dir, os.environ)
+    except EnvFileError as exc:
+        print(f"env file error: path={exc.path} reason={exc.reason}", file=sys.stderr)
+        return 2
     try:
         if args.command == "serve":
             return cmd_serve(app_dir, snapshot, args.landing)

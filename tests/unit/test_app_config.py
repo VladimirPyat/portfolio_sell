@@ -85,7 +85,8 @@ def test_prod_cors_only_site_origin(tmp_path: Path, no_app_env: pytest.MonkeyPat
     settings = _settings(cfg)
     assert settings.cors_origins == [SITE]
     assert settings.log_level == "WARNING"
-    client = TestClient(create_app(settings))
+    # Stub LLM factory: temp config_dir has no llm/*.yaml; CORS test must not hit providers.
+    client = TestClient(create_app(settings, llm_factory=lambda _task: None))  # type: ignore[arg-type,return-value]
 
     ok = client.options("/health", headers={
         "Origin": SITE, "Access-Control-Request-Method": "GET"})
@@ -201,6 +202,13 @@ def test_bad_timezone_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -
 def test_bad_trusted_proxy_rejected(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
     with pytest.raises(AppConfigError):
         _settings(_yaml_with(tmp_path, ip__trusted_proxies=["not-an-ip"]))
+
+
+def test_trusted_proxy_requires_non_empty_list(
+    tmp_path: Path, no_app_env: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(AppConfigError, match="trusted_proxies"):
+        _settings(_yaml_with(tmp_path, ip__source="trusted_proxy", ip__trusted_proxies=[]))
 
 
 def test_unknown_key_in_s1_section_rejected(

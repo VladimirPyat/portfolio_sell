@@ -19,17 +19,20 @@ from api.access_log import AccessLogMiddleware
 from api.chat import CHAT_OP, ChatDeps, router
 from assistant import Assistant, MissLog, MissRegistry, SessionStore, Templates
 from core.logging_setup import get_logger, setup_logging
-from core.settings import Settings, get_settings
+from core.settings import PROD_ENV, Settings, get_settings
 from guard import DailyLimiter
 from kb import KnowledgeBase, RetrieveLimits
 from kb.loader import ASSISTANT_FILE
-from llm.client import ChatModel, LazyTaskClient, check_task_ready
+from llm.errors import LlmConfigError
+from llm.factory import LazyTaskClient, check_task_ready, require_tasks_ready
+from llm.ports import ChatModel
 
 log = get_logger(__name__)
 
 CLASSIFY_TASK = "assistant_classify"
 ANSWER_TASK = "assistant_answer"
 ESTIMATE_OP = "estimate"
+STARTUP_LLM_TASKS = (CLASSIFY_TASK, ANSWER_TASK)
 
 LlmFactory = Callable[[str], ChatModel]
 Clock = Callable[[], datetime]
@@ -56,10 +59,14 @@ def _build_chat(settings: Settings, llm_factory: LlmFactory | None, clock: Clock
         settings.kb_content_dir / "site" / ASSISTANT_FILE, profile.kb.lead_form_path
     )
     if llm_factory is None:
-        for task in (CLASSIFY_TASK, ANSWER_TASK):
-            reason = check_task_ready(task, settings)
-            if reason is not None:
-                log.warning("llm_task_not_ready task=%s reason=%s", task, reason)
+        if settings.app_env == PROD_ENV:
+            # Static misconfig must not become a first-request 503 in production (LLM-002).
+            require_tasks_ready(STARTUP_LLM_TASKS, settings)
+        else:
+            for task in STARTUP_LLM_TASKS:
+                reason = check_task_ready(task, settings)
+                if reason is not None:
+                    log.warning("llm_task_not_ready task=%s reason=%s", task, reason)
 
         def default_factory(task_name: str) -> ChatModel:
             return LazyTaskClient(task_name, settings)
@@ -101,12 +108,21 @@ def create_app(
     llm_factory: LlmFactory | None = None,
     clock: Clock | None = None,
 ) -> FastAPI:
-    """Собрать приложение; CORS, лимиты, KB и логи — из профиля режима (`APP_ENV`)."""
+    """Собрать приложение; CORS, лимиты, KB и логи — из профиля режима (`APP_ENV`).
+
+    Raises:
+        LlmConfigError: в prod задачи LLM не готовы (нет ключа / битый YAML / промпт).
+        AppConfigError: профиль `config/app.yaml` невалиден.
+    """
     cfg = settings or get_settings()
     setup_logging(cfg.log_level)
 
     application = FastAPI(title="portfolio_sell", version="0.2.0")
-    application.state.chat = _build_chat(cfg, llm_factory, clock or _utc_now)
+    try:
+        application.state.chat = _build_chat(cfg, llm_factory, clock or _utc_now)
+    except LlmConfigError:
+        log.error("llm_startup_failed env=%s", cfg.app_env)
+        raise
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
