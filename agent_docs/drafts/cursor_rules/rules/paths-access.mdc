@@ -148,8 +148,9 @@ Hosting-side paths (not in the repo): `public_html/` ← `ai_landing/` + thin ha
 
 | Folder | Purpose | Writer | Git |
 |---|---|---|---|
-| `Dockerfile`, `compose.yaml`, `Caddyfile`, `.dockerignore` | EU backend image + proxy | @Coder | tracked |
-| `scripts/deploy/` | entrypoint | @Coder | tracked |
+| `Dockerfile`, `compose.yaml`, `Caddyfile`, `.dockerignore` | EU backend image + Caddy path split (`/chat*` vs `/estimate*`, D-030) | @Coder | tracked |
+| `scripts/deploy/` | entrypoint / sweb bundle | @Coder | tracked |
+| `scripts/mock_estimate/` | S3a thin mock `POST /estimate` process (stdlib; separate port from chat) | @Coder | tracked |
 
 **Inputs (read-only)**
 

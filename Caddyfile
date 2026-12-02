@@ -1,0 +1,49 @@
+# Public API host for Agents Lab (EU VPS).
+# Owner merges this site block into host Caddy when compose profile with-caddy is unused.
+#
+# Path split (D-030):
+#   /chat*  + /health*  → chat  :8080
+#   /estimate*          → mock  :8081
+#
+# Other demos that used to own :80: move them first (example:
+#   reverse_proxy localhost:8088
+# as a separate site or handle — do not invent real demo hostnames here).
+# Confirm nothing unexpected still binds 80/443 before cutover — manuals/deploy.md.
+
+api.agents-lab.ru {
+	encode gzip
+
+	# Access log without client IP (D-025). Drop remote/client address fields.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>remote_port delete
+			}
+		}
+	}
+
+	# Mock estimate first (more specific path).
+	handle /estimate* {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	# Chat API + health.
+	handle /chat* {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle /health* {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	# Anything else → 404 (no accidental exposure of other local ports).
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+# Mode A (compose profile with-caddy) uses network_mode: host, so these
+# 127.0.0.1 targets stay valid. Mode B (host Caddy) imports this same block.

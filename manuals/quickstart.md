@@ -24,11 +24,16 @@ scripts/dev/check.sh
 
 По отдельности: `scripts/dev/test.sh`, `lint.sh`, `typecheck.sh`.
 
-## API
+## API (chat + mock estimate)
+
+Три терминала после `source scripts/dev/env.sh` (chat и mock — разные порты; в проде их склеивает Caddy):
 
 ```bash
-scripts/dev/run.sh
-# http://127.0.0.1:8080/health → {"status":"ok"}
+# 1 — chat
+scripts/dev/run.sh                                        # http://127.0.0.1:8080
+# 2 — mock estimate
+python scripts/mock_estimate/server.py                    # http://127.0.0.1:8081
+# 3 — лендинг + форма (см. ниже)
 ```
 
 Режим задаёт `APP_ENV` (по умолчанию `dev`: CORS открыт). Параметры режима — `config/app.yaml`. `APP_ENV=prod` без `site_origin` в профиле `prod` — бэкенд не стартует (так и задумано).
@@ -37,9 +42,12 @@ scripts/dev/run.sh
 
 Для ответов чата нужен `QWEN_API_KEY` в `.env`. Без ключа бэкенд стартует (предупреждение `llm_task_not_ready`), но `POST /chat` отвечает `503 provider_unavailable`.
 
-Пример запроса:
+Примеры:
 
 ```bash
+curl -s http://127.0.0.1:8080/health
+# → {"status":"ok"}
+
 curl -s http://127.0.0.1:8080/chat \
   -H 'Content-Type: application/json' \
   -d '{"message": "Сколько стоит помощник для сайта?"}'
@@ -49,36 +57,37 @@ curl -s http://127.0.0.1:8080/chat \
 curl -s http://127.0.0.1:8080/chat -H 'Content-Type: application/json' \
   -d '{"message": "а сроки?", "session_id": "<session_id из прошлого ответа>"}'
 
-# после промаха (action = "feedback_form", есть miss_id) — отметка отправки формы
-curl -s -X POST http://127.0.0.1:8080/chat/miss/<miss_id>/form_sent \
-  -H 'Content-Type: application/json' -d '{"session_id": "<session_id>"}'
-# → {"ok": true}
+# mock estimate (отдельный порт; в проде тот же хост api.* через Caddy)
+curl -s -X POST http://127.0.0.1:8081/estimate \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"mock"}'
+# → {"mode":"mock","message":"…","cta":{"path":"/lead.html","label":"Оставить заявку"}}
 ```
 
-`session_id` в логе API по умолчанию не пишется (D-004). Для отладки поставьте `chat.log_session_id: true` в профиле `dev` файла `config/app.yaml` — строки `chat_turn` получат поле `session_id`; верните `false` после отладки (в `prod` с `true` бэкенд не стартует). Сам id сессии виден и без этого — в ответе `POST /chat` и в `sessionStorage` (`ps_chat_session_v1`).
+Маршрута `form_sent` нет. `session_id` в логе API по умолчанию не пишется (D-004). Для отладки поставьте `chat.log_session_id: true` в профиле `dev` файла `config/app.yaml` — строки `chat_turn` получат поле `session_id`; верните `false` после отладки (в `prod` с `true` бэкенд не стартует).
 
-Вопросы без ответа в базе знаний — `data/traces/kb_miss/ГГГГ-ММ-ДД.jsonl` (одна строка JSON на промах, плюс строки `form_sent`; вопрос уже замаскирован). Каталог в gitignore; после локальных проверок перенесите его в `.trash/`.
+Вопросы без ответа в базе знаний — `data/traces/kb_miss/ГГГГ-ММ-ДД.jsonl` (строки промахов; вопрос уже замаскирован; без `form_sent`). Каталог в gitignore; после локальных проверок перенесите его в `.trash/`.
 
 ## API + лендинг вместе (чат локально)
 
-Два терминала (оба после `source scripts/dev/env.sh`):
-
 ```bash
-# 1 — EU-бэкенд чата
-scripts/dev/run.sh                                        # http://127.0.0.1:8080
-# 2 — лендинг + форма заявки
+# 1 — chat :8080
+scripts/dev/run.sh
+# 2 — mock :8081 (нужен для кнопки «Оценить ТЗ» только если есть local path-split; иначе curl на :8081)
+python scripts/mock_estimate/server.py
+# 3 — лендинг + форма заявки
 cd deploy/sweb && uv run --locked python -m lead_handler serve   # http://127.0.0.1:5500
 ```
 
-Откройте любую страницу на `http://127.0.0.1:5500/` (главная, кейсы, FAQ, форма…) и нажмите «Чат» в правом нижнем углу. Виджет обращается к API по адресу из `ai_landing/js/config.js` (`http://127.0.0.1:8080`; в `dev` CORS открыт). Адрес сайта нужен именно `:5500`, а не открытие файла с диска: ссылки виджета идут от корня сайта (`/lead.html`, `/policy.html`).
+Откройте любую страницу на `http://127.0.0.1:5500/` и нажмите «Чат». Виджет берёт адрес из `ai_landing/js/config.js` (`http://127.0.0.1:8080`). Локально chat и estimate на разных портах: кнопка «Оценить ТЗ» бьёт в `apiBase/estimate` (тот же хост) — без локального Caddy получите дружелюбную ошибку оценки; smoke оценки — curl на `:8081`. В проде один хост `https://api.agents-lab.ru` (см. [deploy.md](deploy.md)).
 
 Что проверить:
 
 1. Предупреждение о ПД над полем ввода и ссылка «Как мы обрабатываем данные» → `/policy.html`.
 2. Сообщение с телефоном или email → на экране и в запросе уже метка `[PHONE_REDACTED]` / `[EMAIL_REDACTED]`, под сообщениями — заметка о замене.
 3. Ответ со ссылками: ссылки на страницы сайта открываются в той же вкладке, внешние — в новой.
-4. Вопрос про свой проект → подсвечивается кнопка «Оценить ТЗ»; сама кнопка показывает текст-заглушку и ничего не отправляет.
-5. Вопрос, которого нет в базе → кнопка «Отправить вопрос владельцу» → `lead.html` с подставленным (замаскированным) вопросом в поле «Коротко о задаче» и заметкой «Вопрос из чата подставлен». После отправки формы `lead_form.js` один раз вызывает `POST /chat/miss/{miss_id}/form_sent` (в логе API — строка `access` с маршрутом `/chat/miss/{miss_id}/form_sent`), а в `data/traces/kb_miss/ГГГГ-ММ-ДД.jsonl` появляется строка `form_sent`. Данные формы в EU-бэкенд не уходят.
+4. Вопрос про свой проект → подсвечивается кнопка «Оценить ТЗ».
+5. Вопрос, которого нет в базе → кнопка «Отправить вопрос владельцу» → `lead.html` с подставленным вопросом. После отправки формы очищается только `ps_chat_miss_v1`; запросов к EU `form_sent` нет. Данные формы в EU не уходят.
 6. Ошибки: API остановлен или нет ключа LLM → «Сейчас не получается ответить» + кнопка заявки и контакты; лимит за день → «Лимит сообщений на сегодня исчерпан» + кнопка заявки.
 
 Ключи `sessionStorage` вкладки: `ps_chat_session_v1` (id сессии), `ps_widget_history_v1` (последние 40 реплик, уже замаскированные), `ps_chat_miss_v1` (вопрос, ожидающий отправки через форму). Начать диалог заново — закрыть вкладку.
@@ -143,7 +152,7 @@ uv run --locked python -m dev.eval estimate --tz path/to/tz.txt --fake-llm \
 uv run --locked python -m dev.eval kp-judge --tz-list tests/fixtures/estimator/kp_samples --fake-llm
 ```
 
-Краткое резюме на русском печатается в stdout (тип, число юнитов, `price_ru`/`term_ru`; часы — только с `--verbose-hours`). Полный `EstimateResult` — в `--out`. Legacy blocks/items: `--pipeline legacy`. HTTP `/estimate` — в S2b.
+Краткое резюме на русском печатается в stdout (тип, число юнитов, `price_ru`/`term_ru`; часы — только с `--verbose-hours`). Полный `EstimateResult` — в `--out`. Legacy blocks/items: `--pipeline legacy`. Публичный HTTP `/estimate` в S3a — mock (`scripts/mock_estimate/`, см. выше); боевой KP — позже.
 
 ## Индекс аналогов и калибровка (S2a, live)
 
@@ -180,9 +189,9 @@ scripts/estimator/live_batch.sh eval-run
 
 Подробности, проба хостинга и типовые проблемы — в [deploy.md](deploy.md).
 
-1. Соберите архив:
+1. Соберите архив (для боя с чатом — обязателен `--api-base`):
    ```bash
-   scripts/deploy/build_sweb_bundle.sh --noindex
+   scripts/deploy/build_sweb_bundle.sh --noindex --api-base https://api.agents-lab.ru
    # → data/tmp/sweb_bundle.zip
    ```
 2. **Загрузите сайт.** Положите `data/tmp/sweb_bundle.zip` в папку `agents-lab_ru/` (не в `public_html`) и распакуйте его там с заменой файлов. Проверьте, что `lead_app/` лежит рядом с `public_html/`, затем удалите архив с хостинга.

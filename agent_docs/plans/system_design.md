@@ -1,8 +1,8 @@
 # System design
 
-Status: DRAFT (Architect v1.3, 2026-10-31) · Planner notes 2026-10-30 (stage 0): Qwen flash (smoke/assistant) + plus (TZ later) via YAML; **no jinja2 in S0**; commercial cases = outbound order-scout + onsite site-assistant; demo-offer primarily in widget; landing = static HTML + class-based CSS. Planner notes 2026-10-31 (stage 1): kb / assistant / api chat / guard limits / core config sections / widget refined — details in `plans/stage_1.md` and contracts `kb.md`, `assistant.md`, `http_api.md`, `guard.md`, `content.md`, `llm_layer.md`; D-004 / D-012 / D-029 folded into masterplan v1.4 (KB-miss log 30 d, in-memory sessions, disclosure). Planner notes 2026-11-01 (stage 2a): estimator rebuilt as profile (facts) → code rules → blocks → work items → code stack + scoring; analogs = self-check; S2 split S2a / S2b (pending masterplan update) — details `plans/stage_2a.md`, contracts `project_profile.md`, `scoring.md`, `estimate_pipeline.md`. Planner notes 2026-11-15 (stage 2a_v2): composer + units + R1–R4 replace blocks/items mainline; KpDocument plain-text; KP judge eval; Phase 1/2 clarifications+research — `plans/stage_2a_v2.md`, `kp_document.md`. Planner notes 2026-11-15 (estimator rewrite, Phase A amended²): **PARTIAL** + `domain/` ← `application/` ← `adapters/`; **Config SSOT** — categories (`is_rejected`), components, units/rates in YAML/JSON only; `DomainCatalog` + `PromptBuilder`; no runtime MD rule parse; EST2-001…005 — `plans/stage_2a_v2_estimator_rewrite.md` §8. Frame → `agent_docs/plans/masterplan.md` (v1.3 APPROVED amended; env/config split D-028). Changelog: v1.2 — modes D-020, parser D-019; v1.2.1 — config defaults, HTTP flags, clarification round cap D-021; **v1.3 — Bitrix removed (D-027); lead form on RU hosting → email (D-022…D-026); landing on sweb, not GitVerse Pages; new module `lead_form`; `notify` deferred.**
+Status: DRAFT (Architect overview v1.5 + **Planner S3a refine** 2026-11-29) · Historical Planner notes for S0/S1 remain below; **S2a / S2a_v2 / estimator-rewrite notes are SUPERSEDED for this repo’s MVP** (see `drafts/masterplan_v1_5_delta.md` marked obsolete). Frame → `agent_docs/plans/masterplan.md` v1.5. Contracts: `http_api.md` / `assistant.md` REFINED in S3a.
 
-## Data flow
+## Data flow (v1.5 MVP)
 
 ```mermaid
 flowchart LR
@@ -11,33 +11,34 @@ flowchart LR
     L --> F[Lead form<br/>consent, honeypot]
     L --> M[Yandex Metrica<br/>inputs masked]
   end
-  subgraph RU["RU shared hosting (sweb free, SPb) — probe fail → RU VPS"]
+  subgraph RU["RU hosting — www.agents-lab.ru"]
     S[static ai_landing/]
-    LF[lead_form<br/>stdlib WSGI/CGI]
-    SP[(state dir outside webroot<br/>spool, IP-hash counters, meta log)]
+    LF[lead_form]
+    SP[(state dir: spool, IP-hash, meta log)]
+  end
+  subgraph EU["EU — api.agents-lab.ru (Caddy path split)"]
+    CH[chat upstream<br/>/chat*]
+    MOCK[mock estimate upstream<br/>/estimate* — canned]
   end
   S --> L
   F -- same-origin POST, PD --> LF
-  LF -- SMTP 465 --> YM[(Yandex Mail, RU<br/>owner mailbox)]
+  LF -- SMTP --> YM[(Yandex Mail)]
   LF <--> SP
-  W -- redacted text + session_id, HTTPS, CORS --> A[api<br/>EU server, Caddy]
-  F -. after ok: form_sent(miss_id), no PD .-> A
-  AS --> TR[(data/traces/kb_miss<br/>redacted miss question, 30 d)]
-  A --> G[guard<br/>redact again, caps, IP-hash limits]
-  G --> AS[assistant] --> KB[kb<br/>content/]
-  G --> E[estimator<br/>modes] --> P[pricing] --> PR[proposal<br/>html_blank / plain_text]
-  P --> AN[analogs index<br/>category + tags → aggregates]
-  AS & E --> LLM[llm<br/>provider registry, search]
+  W -- redacted text, CORS www --> CH
+  W -. POST /estimate mode mock .-> MOCK
+  CH --> G[guard] --> AS[assistant] --> KB[kb]
+  AS --> TR[(kb_miss redacted, 30 d)]
+  AS --> LLM[llm]
   C[content/ SSOT] --> L
   C --> KB
-  PAR[parser S4<br/>~15 min schedule] -. brief mode .-> G
+  PAR[parser S4] -. external KP later .-> KP[(external KP service)]
 ```
 
-PD boundary (D-022): names/phones/emails/messenger handles exist only in the lead form, the `lead_form` handler on RU hosting (in memory per request; on disk only as a spooled lead awaiting retry), and the owner's Yandex mailbox. The EU backend never receives PD: the widget and `guard` redact chat/ТЗ text; the backend stores no raw (pre-guard) user text and logs metadata only — the single exception (D-004 v1.4) is the **redacted** question of a KB miss in `data/traces/kb_miss/` (30 d; no session id or other linkable id beyond `miss_id`); in-memory sessions hold redacted turns (TTL 2 h). Regex masking misses names / addresses → disclosed in policy + widget (D-029), never overclaimed. IP: browser → EU API directly (option A); only a daily-salted hash in memory; uvicorn access log off, own access log without IP; no IP / hash in any log. `lead_form` keeps IP only as a daily-salted hash in its state dir (salt rotated daily, old counters deleted). The analog base never leaves the backend except as numeric bands.
+PD boundary (D-022): contacts only via RU lead form → mailbox/spool. EU never receives contacts. Widget + `guard` redact chat text; no raw pre-guard storage; **D-004 / D-031:** redacted KB-miss questions in `data/traces/kb_miss/` (30 d); **no** `form_sent` EU callback. Browser → EU chat directly for now (D-032); IP = daily-salted hash in memory only. Analog/estimator pipeline is **out of MVP** in this repo (D-030); mock estimate returns canned JSON on a **separate** upstream so chat can stay up when mock is off.
 
-Content sync (D-018): `content/` is the single source. Landing pages are generated or hand-synced from it; KB loads it at process start. No public-site scrape in MVP.
+Content sync (D-018): unchanged. Landing may stay hand-uploaded; KB reads `content/`.
 
-Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_blank`) and `max_clarification_rounds` (site demo default 1). HTTP estimate request may override with separate flags; omit → config. After round cap, remainder deferred into КП + lead-form CTA; primary bands still produced. Never disclose analog/order base to the client (D-007).
+Estimator modes (D-020/D-021) and in-repo КП: **deferred** with external KP / reopen — not S3a/S3 exit.
 
 ## Modules
 
@@ -86,8 +87,8 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - S0.3 probe: tech domain `*.swtest.ru`, `noindex`, placeholder legal texts marked as draft.
 - Success: site_check (form posts same-origin, no secrets, consent unchecked); HITL.
 - Repo: `ai_landing/` is **tracked** in this repo (D-001 amended); `site_check` is the secret guard.
-- S1 widget: API base from `ai_landing/js/config.js` (dev default `http://127.0.0.1:8080`; prod value written by the bundle script flag); `POST /chat` with `session_id` kept in sessionStorage; reply rendered as text with only `[text](/path|https://…)` anchors; `action = feedback_form` → stores `{miss_id, session_id, question}` in sessionStorage and opens `/lead.html` in the same tab; `action = estimator` → highlights the «Оценить ТЗ» button; «Оценить ТЗ» is client-side only (neutral stub text from `content/site/widget.md`, no backend call); `limit_chat` / errors → lead-form CTA + contacts. `lead_form.js`: prefill `message` (editable) from the pending miss; after `ok` → `POST /chat/miss/{miss_id}/form_sent {session_id}` (no form values), then clear the key; API failure ignored.
-- Open: owner legal/consent/PD requisites before the real domain; widget on every page vs index only (S1 question); `faq.html` regeneration from content (`site: true`) timing.
+- S1 widget: API base from `ai_landing/js/config.js` (dev default `http://127.0.0.1:8080`; **S3a prod** `https://api.agents-lab.ru`); `POST /chat` + sessionStorage; miss → `/lead.html` prefill; «Оценить ТЗ» → `POST /estimate` mock path (stable host). **v1.5:** drop EU `form_sent` after lead ok (D-031); clear sessionStorage locally only.
+- Open: legal draft/noindex until full KB read; optional `faq.html` from content (T-S1-01).
 
 ### lead_form (RU hosting handler, `deploy/sweb/`)
 - Purpose: accept the lead form POST, validate, filter spam, deliver the lead to the owner mailbox via SMTP; on SMTP failure spool and retry. D-022…D-026.
@@ -115,59 +116,39 @@ Estimator modes (D-020, D-021): config holds defaults (site = `ask_now` + `html_
 - Pipeline: session (server-side, in-memory, TTL 2 h, ≤ 40 messages) → classify (`assistant_classify`: intent off_topic|site_kb|own_project, kind faq|objection, tags, case, off_topic_reason) → route → answer (`assistant_answer`, only for site_kb with non-empty retrieval: `{answered, reply, used_ids, miss_tag}`) → code post-checks (ids, URLs) → miss handling (template + `miss_id` + JSONL record).
 - Inputs: redacted message + session id. Outputs: `{reply, intent, kind?, action, miss_id?, session_id}`.
 - Templates: `content/site/assistant.md` (off_topic, provocation, own_project, kb_miss, tech_detail_miss, site_map).
-- Logs: per-turn metadata (no text); KB-miss JSONL `data/traces/kb_miss/YYYY-MM-DD.jsonl` (redacted question, labels, models, prompt versions, tokens; no IP, no session id) + `form_sent` marker; retention 30 d via prune script. Disclosure (D-029): widget pre-send note + `/policy.html` «Чат-помощник» section.
+- Logs: per-turn metadata (no text); KB-miss JSONL `data/traces/kb_miss/YYYY-MM-DD.jsonl` (redacted question + labels/models/tokens; no IP, no session id; **no `form_sent`**, D-031); retention 30 d. Disclosure (D-029).
 - Success: offline routes with mocked LLM; live scenario set (`plans/stage_1.md` §7). Extended eval later.
 
-### analogs
-- Purpose: **no vector search (D-017)**; **self-check, not the price source** (S2a; config `pricing.primary: effort | analogs`, default `effort`). Dev build (`dev/analogs_build`) from `docs/output.csv`: run the same `estimate_profile` step on each description → category = `task_types.primary`, tags = secondary task types + integrations + interface + data formats + PD / load signals; parse bids: `budget_max`, `timeline_max_days`, `responses_count` (bid min is junk — ignored); store `{id, ai_scope, category, tags[], budget_max, timeline_max_days, responses}` in `data/analogs/` — **no title / description / url in the index**.
-- Runtime: same category (fallback: same family), rank by tag Jaccard, top-K → `{n_similar, median_budget_max, median_days_max, responses_total, confidence}`; ratios vs our estimate → internal `review_flag: above_market` (`scoring.md`).
-- Success: build report (rows, excluded `no_ai` / `out_of_scope`, per-category counts); lookup tests; empty set → `confidence = low`, estimate unaffected.
-- Open: delivery of the index to the EU server (S3).
+### analogs / estimator / pricing / proposal
+- **v1.5:** deferred / out of this repo’s MVP (D-006†, D-017†, D-020†, D-021†; D-030). Code and S2a/S2a_v2/rewrite plans may remain in git history or `refactor/estimator-rewrite` — **not** launch scope. Real КП = external service (or later reopen). Historical detail below is archive only until reopen.
 
-### estimator
-- **S2a_v2 (mainline behavior):** classify/facts (LLM) → profile rules + gate (code) → **composer** (type template + tag rules → units) → stack by units → `pricing` (R1–R4) → risk gate → questions/defaults → **KpDocument** fill → plain-text render. Phase 1: research stub (`custom_unit` / complex mode) must actually fire for unmatched/`free` (EST2-002); Phase 2: clarifications + research+search. Contracts `project_profile.md`, `estimate_pipeline.md`, `scoring.md`, `kp_document.md`. Product plan `plans/stage_2a_v2.md`.
-- **Package rewrite (Phase A → `plans/stage_2a_v2_estimator_rewrite.md` §5 Simplified A + §7.0 Q3):** **PARTIAL** replacement. Layers: `domain/` ← `application/` ← `adapters/`. Kickoff: quarantine current tree under temporary `legacy/` (read-as-example only); rewrite exit: **`mv legacy/ → .trash/`** (no permanent legacy; blocks/items die). Enums+dataclasses in few domain modules; **no `src/estimator/contracts/`**. Public API: `estimate` + `run_estimate` aliases.
-  - `domain/` — models, profile derive/gate, composition, stack, risks, catalog; no `llm` / `proposal` / loaders.
-  - `application/` — service, ports, policies, `PromptBuilder`, **`build_kp_inputs`** (typed slot payload for proposal).
-  - `adapters/` — llm_profile, input_prep, pricing/analogs/config_loader. **Q5:** fill/render only at composition root. **Q6:** wire `estimate_modules` (gated ≤1–2 catalog extras) + `estimate_kp_slots` (mandatory texts) via `config/estimator/tasks/` + PromptBuilder.
-  - **Config SSOT (§8):** (1) **`categories.csv` (preferred)** or YAML — `is_rejected`, **`modality`+`mode` on each row** (no type_matrix); (2) components CSV/YAML; (3) units + separate rates YAML. Flat tables CSV|YAML → same DomainCatalog; nested rules stay YAML. Tags/stack/risks/limits/derived; tasks under `config/estimator/tasks/`; `config/llm/` = providers only. No MD rule parse; no business catalogs in Python.
-  - **Retain:** input redaction core, pricing curve **algorithms**, analogs aggregates, composer idea. **Adapt:** YAML schemas + profile/modules/slots prompt skeletons. **Discard:** draft legacy `stack_catalog.yaml`, fabricated stack; blocks/items with legacy→`.trash/`.
-  - **Must-fix (EST2-001…005):** question_key safety; `custom_unit` for free/unmatched; no synthetic stack; typed config validation; strict LLM DTOs.
-  - Internal context = frozen dataclasses/enums; wire/config/LLM = Pydantic. Hours in `pricing/`; KP render in `proposal/` (outside domain).
-- **S2a legacy:** isolate under `legacy/`, then remove — not ported into `domain/`.
-- Modes (D-020) + round cap (D-021): clarification UX only. CLI in 2a_v2; API / SSE in S2b.
-- Success: goldens + EST2 + Config SSOT load-time checks; EST-001 PD tests; no fabricated stack; KP without hour tables; D-007/D-006; `check.sh` green.
-- Open: remaining Phase A questions in rewrite plan §9; SSE (S2b); T-1 deferred.
-
-### pricing
-- Purpose: deterministic hours → ₽ / calendar from **units** + rate classes. Modes must not move final ₽ into the LLM. Analogs internal only (D-007).
-- **S2a_v2 / rewrite Config SSOT:** `units.yaml` + R1–R4 / org rates (+ calendar/stage/reserve coeffs in rates or `policy.yaml`); √/anchor **formulas** in code, **numbers** in YAML; KP term/price strings only (`scoring.md`). Unit keys globally unique (PRICE-001). Loaded into estimator `DomainCatalog` via pricing adapter.
-- **S2a legacy:** `catalog.yaml` items × adds × k_agent — not extended as mainline.
-- Success: unit tests; determinism; fixture bands for samples a/b/c.
-
-### proposal
-- Purpose: map estimate → **KpDocument** → render by `output_format`.
-  - **S2a_v2 `plain_text`:** deterministic template from JSON (port of `drafts/kp_samples/render_kp_text.py`); no LLM on assembly (`kp_document.md`).
-  - **`html_blank`:** Jinja2 HTML + print CSS — **S2b** (jinja2 still pending ✅); existing blank files may stay as drafts.
-- Short LLM slot texts only for IO / proposals / optional risk snippets; structural fields from code. Never name fl.ru / bids (D-007).
-- Success (2a_v2): golden render for sample kp.json; pipeline KP has no per-module hours; empty risks omit §4.
+### mock_estimate (S3a — REFINED)
+- Purpose: thin **separate** process behind Caddy `/estimate*`; request `mode: "mock"` → immediate canned JSON (no LLM, no SSE). Swappable for external KP without touching chat.
+- Location: `scripts/mock_estimate/` (stdlib HTTP server; tracked). Default port **8081** (`MOCK_ESTIMATE_PORT`). Must not be imported by `src/`.
+- Inputs / outputs: see `contracts/http_api.md` § `POST /estimate`. CORS mirrors prod `site_origin` for browser widget calls.
+- Limits: does **not** consume `estimate_limit_per_day` in S3a (reserved for real KP).
+- Disable: stop the mock compose service / process; chat upstream unchanged; `/estimate*` may 502.
+- Logging: metadata only (no `tz_text`, no IP).
+- Success: local smoke + prod `POST /estimate` returns canned body; chat still healthy when mock is down.
+- Open: real KP upstream swap (S4 / external); optional apex CORS (owner).
 
 ### api
-- Purpose: FastAPI: chat, estimate (SSE then КП for site mode), health. CORS by `APP_ENV` (D-028): dev open (local only); prod = `site_origin` only (RU hosting domain; tech domain during S0.3). No lead route, no Bitrix hook (D-023, D-024).
-- Estimate request: optional fields `clarification_policy`, `output_format` (omit → config defaults: site `ask_now` + `html_blank`). Not a single preset-only enum. Clarification rounds governed by server config (`max_clarification_rounds`), not a client-chosen unlimited loop.
-- S0: `health` only.
-- S1 (→ `contracts/http_api.md`): `POST /chat {message, session_id?}` → `{reply, intent, kind?, action, miss_id?, chat_left, session_id}`; errors `empty` 400, `invalid` 400, `too_long` 413, `limit_chat` 429, `provider_unavailable` 503, `internal` 500; `POST /chat/miss/{miss_id}/form_sent {session_id}` → 200 / 404; CORS methods GET/POST/OPTIONS; client IP via `ip.source`; uvicorn `--no-access-log` + own metadata access middleware; single worker.
-- Success: TestClient for limits, redaction, routes, errors, CORS, no text/IP in logs (S1); S2 covers flag overrides, defaults, round-cap → КП.
+- Purpose (v1.5 / S3a): FastAPI **chat service** — `/chat`, `/health` only. No lead routes. **No** `form_sent` route (D-031). Estimate is **not** in this process: Caddy `/estimate*` → mock (now) or KP (later) — D-030. CORS allowlist (owner ✅): `https://www.agents-lab.ru` **and** `https://agents-lab.ru`; `site_origin` primary = www (fail-fast). Behind Caddy: `ip.source = trusted_proxy` with trusted proxy list.
+- EU deploy (S3a creates if missing): root `Dockerfile`, `compose.yaml`, `Caddyfile` for `api.agents-lab.ru` path split; `.dockerignore` already present.
+- Success: TestClient chat/limits/redaction/CORS; no form_sent; prod smoke chat + mock estimate; DNS/TLS.
+
+### landing (S3a notes)
+- Prod `apiBase` = `https://api.agents-lab.ru` (bundle `--api-base` / tracked config for prod path).
+- After lead ok: clear miss `sessionStorage` only — **no** EU `form_sent` fetch.
+- «Оценить ТЗ»: `POST /estimate` with `mode: "mock"`; show canned `message` (+ CTA to lead).
 
 ### notify (deferred, D-024)
 - Purpose: optional «новая заявка #ID» messenger ping, ID only. The lead email itself is the MVP notification.
 - If built: triggered by `lead_form` (on RU hosting), not by the EU backend; outbound HTTPS from the hosting to the messenger API is unverified on sweb free. Not in S0.3.
 
 ### parser (S4 ticket — not MVP)
-- Purpose: another module of the **same** service (D-019); on a schedule (~every 15 minutes, low load) pull order/source text, run through `guard`, call estimator in brief mode (`defer_in_kp` + `plain_text`, no SSE UX), land result in an agreed sink (TBD at S4).
-- Inputs / adapters / scheduler: open — chosen at S4 planning; no libraries installed until then.
-- Success (S4): scheduled run; reuses estimator/proposal without rewrite; PD boundary holds for source text.
-- Open: sources, auth, sink, rate limits for non-browser callers.
+- Purpose (v1.5 / D-019 amended): scheduled pull of order/source text; calls **external KP** (service auth later), not in-process estimator in this monolith. May still live beside chat ops-wise; KP logic is out of process.
+- Open: sources, auth/token scheme, sink, non-browser rate limits — S4 planning.
 
 ### Content sync (ops)
 - MVP: edit `content/` → regenerate landing pages (skill / script) → restart or reload KB.

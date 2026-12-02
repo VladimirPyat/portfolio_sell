@@ -95,8 +95,6 @@ def test_mixed_conversation_leaves_no_pd_or_ip(
     miss = chat(0, f"абракадабра зюзюка {USER_MARKER} +79991234567 ivan@mail.ru @ivan_tg "
                    "998877665544")
     assert miss["action"] == "feedback_form"
-    clients[0].post(f"/chat/miss/{miss['miss_id']}/form_sent", json={"session_id": sid[0]})
-    clients[1].post(f"/chat/miss/{miss['miss_id']}/form_sent", json={"session_id": "x_y"})
     # provider error, internal error, size errors, invalid body
     cls.push(UNAVAILABLE)
     assert clients[1].post("/chat", json={"message": f"{USER_MARKER} +79991234567"}
@@ -134,7 +132,8 @@ def test_mixed_conversation_leaves_no_pd_or_ip(
     for rec in access:
         assert set(rec) == {"method", "route", "status", "duration_ms"}
     routes = {rec["route"] for rec in access}
-    assert "/chat/miss/{miss_id}/form_sent" in routes and "/chat" in routes
+    assert "/chat" in routes
+    assert not any("form_sent" in r for r in routes)
     assert "QUERY_MARKER" not in log_blob
     assert miss["miss_id"] not in "\n".join(line for line in lines if line.startswith("access "))
     # 5) no salt/hash-like 64-hex strings in logs

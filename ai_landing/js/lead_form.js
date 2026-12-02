@@ -2,9 +2,8 @@
  * Lead form (lead.html): sets form_ts, posts same-origin with Accept: application/json,
  * shows the lead ID on success and error texts by code. Without JS the form posts
  * normally and the handler redirects to thanks.html.
- * Chat hand-off (S1): a pending KB miss from widget.js prefills #lead-message; after a
- * successful submit the EU API gets POST /chat/miss/{miss_id}/form_sent with session_id only —
- * never form values.
+ * Chat hand-off (S1/S3a): a pending KB miss from widget.js prefills #lead-message; after a
+ * successful submit only clearMiss() — no EU callback (form_sent removed).
  * Texts: content/site/lead_form.md, hand-off note: content/site/widget.md.
  * No secrets, no third-party scripts.
  */
@@ -102,26 +101,6 @@
     message.parentNode.insertBefore(note, message.nextSibling);
   }
 
-  function markFormSent() {
-    var miss = readMiss();
-    var cfg = window.AgentsLabConfig || {};
-    var apiBase = String(cfg.apiBase || "").replace(/\/+$/, "");
-    if (!miss || !apiBase) {
-      clearMiss();
-      return;
-    }
-    fetch(apiBase + "/chat/miss/" + encodeURIComponent(miss.miss_id) + "/form_sent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: miss.session_id }),
-      keepalive: true
-    })
-      .catch(function () {
-        /* marker is best effort: the lead itself is already sent */
-      })
-      .then(clearMiss);
-  }
-
   function init() {
     var form = el("lead-form");
     if (!form) return;
@@ -165,7 +144,7 @@
             successId.textContent = "#" + (data.lead_id || "");
             success.hidden = false;
             success.scrollIntoView({ behavior: "smooth", block: "start" });
-            markFormSent();
+            clearMiss();
             return;
           }
           showError((data && data.error) || "unavailable", data && data.fields, form, status, fallback);

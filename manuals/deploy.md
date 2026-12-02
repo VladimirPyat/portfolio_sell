@@ -3,7 +3,7 @@
 Продакшен состоит из двух независимых частей:
 
 - **Лендинг + форма заявки** — статический сайт и маленький обработчик формы на Python (только стандартная библиотека) на RU-хостинге **sweb.ru** (бесплатный тариф). Заявка уходит письмом на Яндекс Почту владельца. Персональные данные остаются в РФ.
-- **Бэкенд ассистента (EU)** — Docker + Caddy, этап S3 (см. раздел ниже, пока заглушка).
+- **Бэкенд ассистента (EU)** — Docker (chat + mock) + Caddy на VPS, публичный хост `api.agents-lab.ru` (см. раздел «Бэкенд ассистента (EU)» ниже).
 
 Локальный запуск — в [quickstart.md](quickstart.md). Имена переменных и ключи конфига — в [configuration_guide.md](configuration_guide.md). Чеклист приёмки на хостинге — в [manual_testing.md](manual_testing.md) § S0.3.
 
@@ -103,7 +103,7 @@ Git на хостинге нет — всё загружается архиво�
    scripts/deploy/build_sweb_bundle.sh --noindex --python /usr/bin/python3.11
    ```
    - `--noindex` — пока сайт на техническом домене и тексты политики черновые: `robots.txt` запрещает индексацию, плюс заголовок `X-Robots-Tag: noindex`.
-   - `--api-base https://api.<домен>` — адрес EU-бэкенда чата; скрипт записывает его в `public_html/js/config.js` архива (файл в репозитории не меняется) и печатает итоговое значение строкой `Chat API`. Без `--noindex` принимается только `https://`. Без флага остаётся адрес из репозитория (`http://127.0.0.1:8080`) — на хостинге чат тогда отвечает «Сейчас не получается ответить», остальной сайт и форма работают. EU-бэкенд появится на S3; до этого сайт после пробы держим выключенным.
+   - `--api-base https://api.agents-lab.ru` — **обязателен** для боевой выкладки: скрипт записывает адрес в `public_html/js/config.js` архива (файл в репозитории не меняется) и печатает итоговое значение строкой `Chat API`. Без `--noindex` принимается только `https://`. Без флага остаётся адрес из репозитория (`http://127.0.0.1:8080`) — на хостинге чат и оценка не работают. DNS и TLS для `api.agents-lab.ru` — в разделе EU ниже.
    - В архив **никогда** не попадают `.env` и `state/` — скрипт это проверяет.
 3. Готовый файл: `data/tmp/sweb_bundle.zip` (внутри две папки: `public_html/` и `lead_app/`).
 
@@ -214,12 +214,135 @@ cd /home/s/scaredmai2/agents-lab_ru/lead_app && /usr/bin/python3.11 -m lead_hand
 
 ---
 
-## Бэкенд ассистента (EU)
+## Бэкенд ассистента (EU) — DNS, VPS, Caddy, compose
 
-*(S3: образ, `compose`, Caddy, TLS, `APP_ENV=prod` + `site_origin` в `config/app.yaml` = адрес лендинга, доверенные заголовки IP для лимитов.)*
+Публичный хост API: **`https://api.agents-lab.ru`**. Caddy режет пути:
 
-Секреты EU-сервера — в `.env` на хосте (не в git): ключи LLM, Serper, токен мессенджера. Имена — в `.env.example` и [configuration_guide.md](configuration_guide.md). Заявки с персональными данными на EU-сервер не попадают.
+| Путь | Куда |
+|------|------|
+| `/chat*`, `/health*` | chat, порт **8080** |
+| `/estimate*` | mock-оценка, порт **8081** |
+
+Агенты **не** создают DNS и **не** ходят по SSH — все шаги ниже выполняет владелец. Файлы в корне репозитория: `Dockerfile`, `compose.yaml`, `Caddyfile`. Чеклист приёмки — [manual_testing.md](manual_testing.md) § S3a.
+
+Секреты — в `.env` на хосте (не в git): `APP_ENV=prod` + ключи LLM / Serper / мессенджера. Имена — в `.env.example` и [configuration_guide.md](configuration_guide.md). Персональные данные заявок на EU **не** попадают.
+
+CORS в `prod` разрешает оба origin лендинга: `https://www.agents-lab.ru` и `https://agents-lab.ru` (`config/app.yaml`).
+
+### Чеклист владельца (порядок)
+
+#### 1. DNS A-запись
+
+1. В панели DNS зоны **`agents-lab.ru`** создайте запись:
+   - **Имя / host:** `api`
+   - **Тип:** A
+   - **Значение:** `193.228.139.99`
+   - TTL: по умолчанию панели (или 300–600 с на время выкладки).
+2. Дождитесь распространения (`dig +short api.agents-lab.ru` → `193.228.139.99`). Без этой записи Caddy не выпустит TLS-сертификат.
+
+#### 2. Подготовка VPS: порты 80/443 и старые демо
+
+Публичный HTTP(S) должен идти **только через Caddy**.
+
+1. На VPS проверьте, кто слушает 80 и 443 (`ss -tlnp | grep -E ':80|:443'` или аналог).
+2. Если сейчас на `:80` крутятся старые демо / другой веб-сервер — **перенесите их** на другой порт **до** или **во время** подключения блока `api.agents-lab.ru`. Пример: привязать старое демо к **`8088`** (это пример, не жёсткий скрипт — уточните на хосте, что реально запущено).
+3. Убедитесь, что после переноса ничего лишнего неожиданно не держит 80/443 (кроме того Caddy, которым будете пользоваться).
+
+На этом VPS Caddy, скорее всего, **уже есть** — тогда используйте **режим B** ниже (только chat+mock в compose, сайт-блок вливаете в хостовый Caddy). Режим A — для «чистого» VPS без своего Caddy.
+
+#### 3. Env на VPS
+
+1. В каталоге с `compose.yaml` (корень клона репозитория или копия файлов деплоя) создайте `.env` из `.env.example`.
+2. Минимум:
+   ```
+   APP_ENV=prod
+   QWEN_API_KEY=…
+   ```
+   Остальные ключи — по `.env.example`, если нужны.
+3. Права: `chmod 600 .env`. Файл не коммитить и не класть в образ.
+
+`site_origin` / CORS уже в tracked `config/app.yaml` (профиль `prod`): primary `https://www.agents-lab.ru`, allowlist www + apex.
+
+#### 4. Compose: chat + mock
+
+Из корня репозитория на VPS:
+
+```bash
+docker compose up -d --build
+# поднимает chat (:8080) и mock (:8081), оба на 127.0.0.1 хоста
+```
+
+Проверка с самого VPS:
+
+```bash
+curl -s http://127.0.0.1:8080/health
+# → {"status":"ok"}
+curl -s -X POST http://127.0.0.1:8081/estimate \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"mock"}'
+# → JSON с mode=mock и message
+```
+
+**Отключить только mock** (чат остаётся; публичный `/estimate` может отдать 502):
+
+```bash
+docker compose stop mock
+```
+
+Снова включить: `docker compose start mock`.
+
+#### 5. Caddy: сайт-блок и TLS
+
+Файл-образец в репозитории: **`Caddyfile`** (сайт `api.agents-lab.ru`, path split, access-лог **без** IP клиента).
+
+**Режим B (рекомендуется, если Caddy уже на хосте):**
+
+1. Скопируйте/влийте блок `api.agents-lab.ru { … }` из репозиторного `Caddyfile` в конфиг хостового Caddy (не затирая чужие сайты).
+2. `reverse_proxy` указывает на `127.0.0.1:8080` (chat) и `127.0.0.1:8081` (mock) — как в файле.
+3. Перезагрузите Caddy (`caddy reload` / `systemctl reload caddy` — как принято на хосте).
+4. Caddy сам получит сертификат Let's Encrypt, когда DNS A уже указывает на этот VPS.
+
+**Режим A (чистый VPS, compose владеет 80/443):**
+
+```bash
+docker compose --profile with-caddy up -d --build
+```
+
+Профиль `with-caddy` поднимает Caddy в `network_mode: host` с тем же `Caddyfile`. **Не** включайте профиль, если на хосте уже слушает другой Caddy на 80/443.
+
+#### 6. Проверка TLS и маршрутов
+
+1. В браузере: `https://api.agents-lab.ru/health` → `{"status":"ok"}` **без** предупреждения о сертификате.
+2. С машины разработчика (CORS / smoke):
+   ```bash
+   curl -s https://api.agents-lab.ru/health
+   curl -s -X POST https://api.agents-lab.ru/estimate \
+     -H 'Content-Type: application/json' -H 'Origin: https://www.agents-lab.ru' \
+     -d '{"mode":"mock"}'
+   ```
+3. Чат с сайта: после шага 7 виджет на www/apex должен отвечать; при сбое смотрите логи `docker compose logs chat` (только метаданные, без текста пользователя и без IP).
+
+#### 7. Бандл лендинга с боевым API
+
+После того как `/health` открывается по HTTPS:
+
+```bash
+scripts/deploy/build_sweb_bundle.sh --noindex --api-base https://api.agents-lab.ru
+# (пока политика черновая — оставляем --noindex; снимите после legal)
+```
+
+Загрузка на sweb — шаги 4–6 раздела RU выше. В `public_html/js/config.js` архива должно быть `apiBase: "https://api.agents-lab.ru"`.
+
+### Типовые проблемы (EU)
+
+| Симптом | Что сделать |
+|---------|-------------|
+| Caddy не выдаёт сертификат | DNS A `api` ещё не указывает на `193.228.139.99` или не прописался |
+| `/estimate` → 502, `/health` ок | mock остановлен: `docker compose start mock` |
+| CORS в браузере с сайта | Origin должен быть www или apex; оба в `cors_origins` prod |
+| Лимиты чата «сразу исчерпаны» у всех | `ip.trusted_proxies` в `config/app.yaml` (prod) не совпадает с адресом Caddy → уточните CIDR на хосте |
+| Старый сайт на :80 мешает | Перенесите демо (пример — :8088), затем снова подключите блок api |
 
 ## Индекс аналогов
 
-`docs/output.csv` и собранный индекс не публикуются; как копировать на сервер — зафиксировать на S2/S3.
+`docs/output.csv` и собранный индекс не публикуются. Для MVP chat/mock на VPS индекс аналогов не обязателен (HTTP estimate — mock без lookup). Когда появится боевой KP-сервис — копирование индекса опишем отдельно.

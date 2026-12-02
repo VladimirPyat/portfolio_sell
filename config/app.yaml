@@ -1,11 +1,10 @@
 # Backend tunables per mode (D-028). Mode = APP_ENV (dev | prod) from env; secrets stay in .env.
-# prod: site_origin is required (landing origin, e.g. https://agents-lab.ru); CORS = [site_origin].
+# prod: site_origin required (primary landing, www); cors_origins = full allowlist (www + apex).
 # estimate_limit_per_day: 0 = unlimited (S2 hook); chat_limit_per_day must be >= 1.
 # Relative paths (kb.content_dir, traces.dir) resolve against the repo root.
 # ip.source: direct | trusted_proxy | ru_proxy_hash (reserved, rejected in S1).
-# Production behind a reverse proxy MUST use trusted_proxy + non-empty trusted_proxies
-# (exact proxy CIDR is an owner decision — see agent_docs/reports/BLOCKED.md API-001).
-# Until that topology is chosen, prod keeps ip.source=direct and logs ip_topology_unset at load.
+# Production behind Caddy uses trusted_proxy; trusted_proxies below are loopback / docker-bridge
+# placeholders — tighten to the real proxy CIDR on the host (API-001).
 # chat.log_session_id: debug only (adds session_id to the chat_turn log line); must be false in prod.
 
 dev:
@@ -57,8 +56,10 @@ prod:
   log_level: INFO
   chat_limit_per_day: 20
   estimate_limit_per_day: 1
-  cors_origins: []
-  site_origin: ""
+  site_origin: "https://www.agents-lab.ru"
+  cors_origins:
+    - "https://www.agents-lab.ru"
+    - "https://agents-lab.ru"
   limits:
     day_timezone: Europe/Moscow
   chat:
@@ -78,8 +79,13 @@ prod:
     max_context_chars: 8000
     lead_form_path: /lead.html
   ip:
-    source: direct
-    trusted_proxies: []
+    # Behind host Caddy: trust X-Forwarded-For only from these peers.
+    # Placeholders for local/docker Caddy (loopback); owner may add docker0 (172.17.0.1)
+    # or the real reverse-proxy CIDR on the VPS.
+    source: trusted_proxy
+    trusted_proxies:
+      - "127.0.0.1"
+      - "::1"
     proxy_header: X-Forwarded-For
   traces:
     dir: data/traces

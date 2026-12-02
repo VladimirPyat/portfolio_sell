@@ -46,8 +46,9 @@
     email: "Email",
     feedback: "Отправить вопрос владельцу",
     estimateHint: "Опишите задачу через кнопку „Оценить ТЗ“",
-    estimateStub:
-      "Оценка ТЗ появится здесь. Пока опишите задачу в форме заявки — мы ответим лично.",
+    estimateBusy: "Готовлю оценку…",
+    estimateUnavailable:
+      "Сейчас оценка недоступна. Опишите задачу в форме заявки — обсудим сроки и бюджет.",
     chatLeft: "Осталось сообщений на сегодня: ",
     errEmpty: "Напишите вопрос — пустое сообщение не отправляется.",
     errTooLong: "Сообщение длиннее {max} символов — сократите его, пожалуйста.",
@@ -273,6 +274,71 @@
       busy = value;
       ui.input.disabled = value;
       ui.send.disabled = value;
+      ui.estimate.disabled = value;
+    }
+
+    function addLeadCta(path, label) {
+      var row = make("div", "widget__cta");
+      var href = typeof path === "string" && path.charAt(0) === "/" ? path : LEAD_PATH;
+      var text = typeof label === "string" && label ? label : TEXTS.lead;
+      row.appendChild(makeLink("btn btn--primary", href, text, false));
+      addBlock(row);
+    }
+
+    function requestEstimate() {
+      if (busy) return;
+      setBusy(true);
+      var typing = make("div", "widget__msg widget__msg--bot widget__typing", TEXTS.estimateBusy);
+      addBlock(typing);
+
+      function finish(ok, data) {
+        if (typing.parentNode) typing.parentNode.removeChild(typing);
+        if (ok && data && typeof data.message === "string" && data.message) {
+          addMessage("bot", data.message);
+          remember("bot", data.message);
+          var cta = data.cta;
+          if (cta && typeof cta.path === "string" && cta.path.charAt(0) === "/") {
+            addLeadCta(cta.path, typeof cta.label === "string" ? cta.label : TEXTS.lead);
+          }
+        } else {
+          addMessage("bot", TEXTS.estimateUnavailable);
+          remember("bot", TEXTS.estimateUnavailable);
+          addLeadCta(LEAD_PATH, TEXTS.lead);
+        }
+        setBusy(false);
+      }
+
+      if (!window.fetch || !API_BASE) {
+        finish(false, null);
+        return;
+      }
+      var payload = { mode: "mock" };
+      var sid = readSession();
+      if (sid) payload.session_id = sid;
+
+      fetch(API_BASE + "/estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+        .then(function (resp) {
+          return resp.json().then(
+            function (data) {
+              return { ok: resp.ok, data: data };
+            },
+            function () {
+              return { ok: false, data: null };
+            }
+          );
+        })
+        .then(
+          function (res) {
+            finish(res.ok, res.data);
+          },
+          function () {
+            finish(false, null);
+          }
+        );
     }
 
     function addCta(withContacts) {
@@ -392,8 +458,7 @@
     });
 
     ui.estimate.addEventListener("click", function () {
-      addMessage("bot", TEXTS.estimateStub);
-      remember("bot", TEXTS.estimateStub);
+      requestEstimate();
     });
 
     ui.form.addEventListener("submit", function (ev) {

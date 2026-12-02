@@ -1,4 +1,4 @@
-"""Маршруты чата: `POST /chat`, `POST /chat/miss/{miss_id}/form_sent` (http_api.md).
+"""Маршруты чата: `POST /chat` (http_api.md).
 
 Предполагается один worker uvicorn: сессии, лимиты и реестр промахов живут в памяти процесса.
 """
@@ -31,7 +31,6 @@ log = get_logger(__name__)
 router = APIRouter()
 
 SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-MISS_ID_RE = re.compile(r"^m_[A-Za-z0-9_-]{12}$")
 CHAT_OP = "chat"
 
 
@@ -61,12 +60,6 @@ class ChatRequest(BaseModel):
     def _session_id(cls, value: Any) -> str | None:
         """Bad shape → treated as absent (a new session is issued)."""
         return _session_or_none(value)
-
-
-class FormSentRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    session_id: str
 
 
 def _error(status: int, code: str, **extra: Any) -> JSONResponse:
@@ -129,15 +122,3 @@ def chat(body: ChatRequest, request: Request) -> JSONResponse:
     if result.action == "feedback_form" and result.miss_id is not None:
         content["miss_id"] = result.miss_id
     return JSONResponse(status_code=200, content=content)
-
-
-@router.post("/chat/miss/{miss_id}/form_sent")
-def form_sent(miss_id: str, body: FormSentRequest, request: Request) -> JSONResponse:
-    """Идемпотентная отметка, что вопрос из промаха ушёл через форму заявки."""
-    deps = _deps(request)
-    session_id = _session_or_none(body.session_id)
-    if not MISS_ID_RE.fullmatch(miss_id) or session_id is None:
-        return _error(404, "not_found")
-    if not deps.assistant.mark_form_sent(miss_id, session_id):
-        return _error(404, "not_found")
-    return JSONResponse(status_code=200, content={"ok": True})

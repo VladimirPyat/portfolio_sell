@@ -233,6 +233,18 @@ def load_app_profile(config_dir: Path, app_env: str) -> AppProfile:
             f"chat.log_session_id must be false in profile '{PROD_ENV}' of {path} "
             "(debug only, D-004)"
         )
+    if app_env == PROD_ENV:
+        origin = profile.site_origin.strip().rstrip("/")
+        cors = [o.strip().rstrip("/") for o in profile.cors_origins if o and o.strip()]
+        if not cors:
+            raise AppConfigError(
+                f"APP_ENV=prod requires a non-empty cors_origins list in {path} "
+                f"(profile '{PROD_ENV}')"
+            )
+        if origin not in cors:
+            raise AppConfigError(
+                f"prod cors_origins must include site_origin {origin!r} in {path}"
+            )
     # API-001: behind a reverse proxy, `direct` collapses all clients into one rate-limit
     # bucket. Topology (which proxy CIDR) is still an owner decision — warn only.
     if app_env == PROD_ENV and profile.ip.source == "direct":
@@ -319,9 +331,9 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        """Эффективный список CORS: prod — только `site_origin`, dev — из профиля."""
+        """Эффективный список CORS: prod — `cors_origins` из профиля; dev — как в YAML."""
         if self.app_env == PROD_ENV:
-            return [self._profile.site_origin.strip().rstrip("/")]
+            return [o.strip().rstrip("/") for o in self._profile.cors_origins if o and o.strip()]
         return list(self._profile.cors_origins)
 
     def api_key_for_env(self, env_name: str) -> str | None:

@@ -1,4 +1,4 @@
-"""FastAPI-приложение: `GET /health`, `POST /chat`, `POST /chat/miss/{miss_id}/form_sent`.
+"""FastAPI-приложение: `GET /health`, `POST /chat` (estimate — отдельный mock/KP процесс).
 
 Состояние (сессии, лимиты, реестр промахов) — в памяти одного процесса: запускать с одним
 worker uvicorn и с `--no-access-log` (свой access-лог без IP — `api.access_log`).

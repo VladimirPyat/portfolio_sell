@@ -28,7 +28,8 @@ prod:
   log_level: WARNING
   chat_limit_per_day: 20
   estimate_limit_per_day: 1
-  cors_origins: []
+  cors_origins:
+    - "{SITE}"
   site_origin: "{SITE}/"
 """
 
@@ -63,11 +64,15 @@ def test_dev_profile_defaults(no_app_env: pytest.MonkeyPatch) -> None:
     assert s.log_level == "INFO"
 
 
-def test_tracked_prod_profile_without_site_origin_fails(no_app_env: pytest.MonkeyPatch) -> None:
+def test_tracked_prod_profile_loads_with_cors_list(no_app_env: pytest.MonkeyPatch) -> None:
     no_app_env.setenv("APP_ENV", "prod")
-    with pytest.raises(AppConfigError) as exc:
-        _settings()
-    assert "site_origin" in str(exc.value)
+    s = _settings()
+    assert s.cors_origins == [
+        "https://www.agents-lab.ru",
+        "https://agents-lab.ru",
+    ]
+    assert s.profile.site_origin == "https://www.agents-lab.ru"
+    assert s.profile.ip.source == "trusted_proxy"
 
 
 def test_prod_empty_site_origin_fails_at_app_load(
@@ -79,7 +84,7 @@ def test_prod_empty_site_origin_fails_at_app_load(
         create_app(_settings(cfg))
 
 
-def test_prod_cors_only_site_origin(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
+def test_prod_cors_uses_configured_list(tmp_path: Path, no_app_env: pytest.MonkeyPatch) -> None:
     cfg = _config_dir(tmp_path, PROD_WITH_ORIGIN)
     no_app_env.setenv("APP_ENV", "prod")
     settings = _settings(cfg)
@@ -103,6 +108,27 @@ def test_prod_cors_only_site_origin(tmp_path: Path, no_app_env: pytest.MonkeyPat
     assert "access-control-allow-origin" not in simple.headers
     assert client.get("/health", headers={"Origin": SITE}).headers[
         "access-control-allow-origin"] == SITE
+
+
+def test_prod_cors_list_both_origins_no_collapse(
+    tmp_path: Path, no_app_env: pytest.MonkeyPatch
+) -> None:
+    www = "https://www.agents-lab.ru"
+    apex = "https://agents-lab.ru"
+    text = PROD_WITH_ORIGIN.replace(
+        f'  cors_origins:\n    - "{SITE}"\n  site_origin: "{SITE}/"',
+        f'  cors_origins:\n    - "{www}"\n    - "{apex}"\n  site_origin: "{www}"',
+    )
+    cfg = _config_dir(tmp_path, text)
+    no_app_env.setenv("APP_ENV", "prod")
+    settings = _settings(cfg)
+    assert settings.cors_origins == [www, apex]
+    client = TestClient(create_app(settings, llm_factory=lambda _task: None))  # type: ignore[arg-type,return-value]
+    for origin in (www, apex):
+        resp = client.options("/health", headers={
+            "Origin": origin, "Access-Control-Request-Method": "GET"})
+        assert resp.status_code == 200
+        assert resp.headers["access-control-allow-origin"] == origin
 
 
 def test_dev_cors_any_origin_without_credentials(no_app_env: pytest.MonkeyPatch) -> None:
@@ -144,7 +170,14 @@ def test_tracked_app_yaml_has_s1_sections(app_env: str) -> None:
     assert profile.chat.history_max_messages == 40
     assert profile.chat.session_ttl_minutes == 120
     assert profile.kb.lead_form_path == "/lead.html"
-    assert profile.ip.source == "direct"
+    if app_env == "dev":
+        assert profile.ip.source == "direct"
+    else:
+        assert profile.ip.source == "trusted_proxy"
+        assert profile.ip.trusted_proxies
+        assert profile.site_origin == "https://www.agents-lab.ru"
+        assert "https://www.agents-lab.ru" in profile.cors_origins
+        assert "https://agents-lab.ru" in profile.cors_origins
     assert profile.traces.retention_days == 30
     assert profile.limits.day_timezone == "Europe/Moscow"
     assert profile.chat.log_session_id is False
@@ -170,7 +203,11 @@ def _yaml_with(tmp_path: Path, **overrides: object) -> Path:
             dev[section][key] = value  # type: ignore[index]
         else:
             dev[section] = value
-    prod = dict(dev, site_origin="https://agents-lab.example", cors_origins=[])
+    prod = dict(
+        dev,
+        site_origin="https://agents-lab.example",
+        cors_origins=["https://agents-lab.example"],
+    )
     return write_config(tmp_path, dev, prod)
 
 

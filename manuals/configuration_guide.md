@@ -36,6 +36,18 @@
 
 Без любого из трёх `LEAD_SMTP_*`/`LEAD_MAIL_TO` форма отвечает «временно недоступна», а в журнал пишется `config_missing` с именем ключа (без значения). Переменные процесса важнее значений из файла.
 
+### Mock estimate (`scripts/mock_estimate/`)
+
+Отдельный процесс (не FastAPI). Env (опционально):
+
+| Имя | По умолчанию | Назначение |
+|-----|--------------|------------|
+| `MOCK_ESTIMATE_PORT` | `8081` | Порт HTTP |
+| `MOCK_ESTIMATE_HOST` | `127.0.0.1` | Адрес bind; в Docker compose — `0.0.0.0` |
+| `MOCK_CORS_ORIGINS` | www + apex + localhost | Allowlist Origin; `*` — отражать любой |
+
+В проде Caddy отдаёт `/estimate*` на этот процесс. Остановка mock не трогает chat.
+
 ## `config/app.yaml` — режимы EU-бэкенда
 
 Профили `dev` и `prod`, выбираются `APP_ENV`:
@@ -44,8 +56,8 @@
 |------|--------------|
 | `log_level` | Нужна диагностика (`DEBUG`) — временно |
 | `chat_limit_per_day`, `estimate_limit_per_day` | Лимиты демо на IP-хеш в сутки (по умолчанию 20 и 1) |
-| `cors_origins` | Только `dev` (`["*"]`, без cookies). В `prod` не используется |
-| `site_origin` | `prod`: адрес лендинга (например, `https://agents-lab.ru`). Пусто в `prod` → бэкенд **не стартует**. CORS в `prod` = только этот адрес |
+| `cors_origins` | `dev`: `["*"]` (без cookies). `prod`: полный allowlist CORS — **оба** `https://www.agents-lab.ru` и `https://agents-lab.ru` |
+| `site_origin` | `prod`: канонический адрес лендинга (`https://www.agents-lab.ru`). Пусто в `prod` → бэкенд **не стартует**. Не схлопывает CORS к одному origin — смотрите `cors_origins` |
 
 `chat_limit_per_day` должен быть ≥ 1; `estimate_limit_per_day: 0` — без лимита (для оценщика ТЗ, S2).
 
@@ -60,7 +72,7 @@
 | `chat.max_sessions` | Предел сессий в памяти; сверх — вытесняется давно молчащая | 2000 |
 | `chat.classifier_window_messages` | Сколько прошлых сообщений видит классификатор | 2 |
 | `chat.answer_window_messages` / `answer_window_chars` | Окно истории для отвечающей модели (сообщений / символов) | 10 / 4000 |
-| `chat.miss_registry_ttl_minutes` | Сколько после промаха принимается отметка `form_sent` | 1440 |
+| `chat.miss_registry_ttl_minutes` | TTL внутренней гигиены miss_id в памяти (маршрута `form_sent` больше нет) | 1440 |
 | `chat.log_session_id` | Только для отладки: добавляет `session_id` в строку лога `chat_turn`. В профиле `prod` приложение с `true` не стартует | `false` |
 | `kb.content_dir` | Откуда читать базу знаний (относительно корня репозитория) | `content` |
 | `kb.max_entries` / `max_related` | Сколько записей и связанных возражений отдавать модели | 6 / 4 |

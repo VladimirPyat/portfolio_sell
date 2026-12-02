@@ -192,15 +192,6 @@ class Assistant:
             )
             raise
 
-    def mark_form_sent(self, miss_id: str, session_id: str) -> bool:
-        """Отметка `form_sent` (идемпотентно); False — нет промаха / истёк / чужая сессия."""
-        outcome = self.registry.mark(miss_id, session_id)
-        if outcome == "not_found":
-            return False
-        if outcome == "new":
-            self.miss_log.write_form_sent(miss_id)
-        return True
-
     # ---- steps --------------------------------------------------------------------------------
 
     @staticmethod

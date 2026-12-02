@@ -1,11 +1,12 @@
 # Contract: assistant (chat pipeline: classify → answer → route)
 
-Status: REFINED in stage 1 (Planner 2026-10-31) · new contract (masterplan module `assistant`; pattern → `llm-wrapper-design`)
+Status: REFINED in stage 3a (Planner 2026-11-29) · was REFINED in stage 1 · new contract (masterplan module `assistant`; pattern → `llm-wrapper-design`)
 
 Changelog:
+- **S3a (v1.5 / D-031):** drop `form_sent` marker records and any EU callback after lead submit; KB-miss JSONL keeps **miss** lines only (redacted question + metadata). In-memory miss registry optional for `miss_id` hygiene — not required for a form_sent binding.
 - S1 (owner decision, 2026-11-01): `chat_turn` log without `session_id` by default; debug flag `chat.log_session_id` (rejected in prod). Answerer prompt → `assistant_answer_v2.md` (BUG-001, VPN rule).
 - S1 (v1.4 sync, 2026-11-01): miss retention 30 d; miss record without `session_id`; privacy answer rule without overclaim (D-029).
-- S1: first version — two LLM tasks, classifier labels (intent / kind / tags), question vs objection vs provocation rules + few-shots, answerer grounding rules, templates, server-side session store, KB-miss log + `form_sent` marker, metadata logging.
+- S1: first version — two LLM tasks, classifier labels (intent / kind / tags), question vs objection vs provocation rules + few-shots, answerer grounding rules, templates, server-side session store, KB-miss log (+ historical `form_sent` marker, removed in S3a).
 
 ## Purpose
 Turn one redacted user message (plus server-side history) into a reply, an `intent`, an optional `kind`, and an `action` for the widget. Never asks for or accepts contacts; never invents facts; stays on topic.
@@ -31,7 +32,7 @@ Turn one redacted user message (plus server-side history) into a reply, an `inte
    - `used_ids ⊆` retrieved ids (unknown ids dropped; `answered=true` with no valid id → treated as miss);
    - every URL in `reply` must be in retrieval `links[]` ∪ site map; others removed (link text kept);
    - `answered = false` → **miss** (step 5) with `miss_tag` from the answerer (`tech_detail` | null).
-5. **Miss**: reply = template `tech_detail_miss` (when `miss_tag = tech_detail`; may append the case's `tech_public` links and an NDA note when `nda: true`) else template `kb_miss`; `miss_id = "m_" + token_urlsafe(9)`; append a miss record (§KB-miss log); register `miss_id → session_id` in the miss registry (TTL `chat.miss_registry_ttl_minutes`); `action = "feedback_form"`.
+5. **Miss**: reply = template `tech_detail_miss` (when `miss_tag = tech_detail`; may append the case's `tech_public` links and an NDA note when `nda: true`) else template `kb_miss`; `miss_id = "m_" + token_urlsafe(9)`; append a miss record (§KB-miss log); `action = "feedback_form"`. Widget may store `{miss_id, session_id, question}` in `sessionStorage` for `/lead.html` prefill; **no** EU `form_sent` after submit (D-031).
 6. Append the assistant reply to the session; return.
 
 ## Classifier (task `assistant_classify`, prompt `assistant_classify_v1.md`)
@@ -99,12 +100,12 @@ Provider/model per step from task YAML only. No automatic runtime failover: a pr
 - Lost on restart (accepted). Single worker required (D-012 amend).
 - Interface: `get_window(session_id, max_messages, max_chars)`, `append(session_id, role, text)`; a later «extended history» tool reads deeper through the same interface.
 
-## KB-miss log (only place with user text — D-004 amend)
+## KB-miss log (only place with user text — D-004 / D-031)
 - File: `<traces.dir>/kb_miss/YYYY-MM-DD.jsonl` (local day per `limits.day_timezone`), append, UTF-8, one JSON object per line; dirs created on demand. Disabled when `traces.kb_miss_enabled = false`.
 - Miss record: `{type: "miss", ts, miss_id, question (redacted), intent, kind, tags[], case, miss_tag, models: {classify, answer}, prompts: {classify, answer}, tokens: {classify_in, classify_out, answer_in, answer_out}}` — **no `session_id`** or any other id linking it to other turns or records (D-004 v1.4).
-- Marker record (from `POST /chat/miss/{miss_id}/form_sent`): `{type: "form_sent", ts, miss_id}`; idempotent (second call → no new line); accepted only when the in-memory miss registry maps `miss_id` to the request's `session_id` within TTL (the binding never reaches disk).
+- **No** `form_sent` / marker records (D-031). Lead submit success is observed only on RU (`lead_form`).
 - Never: IP, IP hash, session id, pre-guard text, assistant reply, KB text, keys.
-- Retention: `traces.retention_days` (30, D-004 v1.4); `scripts/maintenance/prune_traces.py` deletes files older than retention (`--dry-run` default; real delete only on the server cron, S3).
+- Retention: `traces.retention_days` (30, D-004); `scripts/maintenance/prune_traces.py` deletes files older than retention (`--dry-run` default; real delete on server cron — S3).
 
 ## Metadata log (every turn)
 `{ts, event: "chat_turn", intent, kind, action, tags_n, retrieved_n, answered, classify_fallback, models, prompts, tokens, duration_ms}` — no text, no `session_id` (it would let a KB-miss record be joined to the session's other turns by time). Debug only: `chat.log_session_id: true` adds `session_id`; startup fails if it is set in the prod profile.
@@ -113,8 +114,8 @@ Provider/model per step from task YAML only. No automatic runtime failover: a pr
 `provider_unavailable` (transport errors after retries, or answerer invalid after repair) — the message still counted; session keeps the user message. Other exceptions → `internal`. No provider messages or stack traces in responses.
 
 ## Success check
-- Offline (mocked LLM): each route; classify repair + fallback; vocabulary filtering; empty retrieval → miss without answerer call; `used_ids` / URL post-checks; miss record fields + no IP + redacted text; marker idempotency + session binding + TTL; session TTL / cap / window chars; templates loaded; metadata log has no text.
-- Live: scenario set in `plans/stage_1.md` §7 (intent / kind / action / forbidden content assertions).
+- Offline (mocked LLM): each route; classify repair + fallback; vocabulary filtering; empty retrieval → miss without answerer call; `used_ids` / URL post-checks; miss record fields + no IP + redacted text; **no** `form_sent` lines or HTTP marker API; session TTL / cap / window chars; templates loaded; metadata log has no text.
+- Live: scenario set in `plans/stage_1.md` §7 (intent / kind / action / forbidden content assertions) — still valid for chat quality; S3a adds prod smoke separately.
 
 ## Open points
-Extended history tool; answer quality / model choice / token budget (later eval stage); `tech_public` / `nda` case fields pending owner ✅.
+Extended history tool; answer quality / model choice / token budget (later eval stage); whether to delete unused `MissRegistry` / `chat.miss_registry_ttl_minutes` entirely in code (optional cleanup in S3a instructions).

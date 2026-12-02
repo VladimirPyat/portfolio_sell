@@ -70,7 +70,11 @@ def rig(tmp_path_factory: pytest.TempPathFactory) -> Rig:
     tmp = tmp_path_factory.mktemp("live_s1")
     traces = tmp / "traces"
     dev = profile_dict(traces_dir=traces, content_dir=REPO / "content", chat_limit=500)
-    prod = dict(dev, site_origin="https://agents-lab.example", cors_origins=[])
+    prod = dict(
+        dev,
+        site_origin="https://agents-lab.example",
+        cors_origins=["https://agents-lab.example"],
+    )
     cfg = write_config(tmp, dev, prod)
     # .env is read by Settings itself (provider key); the test never touches the value.
     settings = Settings(APP_ENV="dev", config_dir=cfg)  # type: ignore[call-arg]

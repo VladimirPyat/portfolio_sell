@@ -3,7 +3,7 @@
 Проверки лендинга: секреты, CDN, inline style, форма заявки, секреты deploy/sweb;
 S1 — на каждой странице config.js → pd_redact.js → widget.js, раздел «Чат-помощник»
 в policy.html, нет обещаний «ПД не попадают в модель» (D-029), config.js без ключей,
-widget.js без innerHTML, lead_form.js шлёт в form_sent только session_id.
+widget.js без innerHTML, lead_form.js без EU form_sent, виджет зовёт /estimate mock.
 """
 
 from __future__ import annotations
@@ -83,9 +83,8 @@ CONFIG_KEY_LIKE = [
     (re.compile(r"(?i)api[_-]?key|secret|token|password|bearer"), "key-like name"),
     (re.compile(r"[A-Za-z0-9_\-]{32,}"), "long opaque string"),
 ]
-# lead_form.js: every JSON body it builds is the form_sent marker {session_id: …} only.
-LEAD_JS_JSON_CALL = re.compile(r"JSON\.stringify\(")
-LEAD_JS_FORM_SENT_BODY = re.compile(r"JSON\.stringify\(\{\s*session_id:\s*[\w.]+\s*\}\)")
+# S3a: lead_form.js must not call the removed EU form_sent marker.
+LEAD_JS_FORM_SENT_FORBIDDEN = ("/form_sent", "chat/miss")
 
 INLINE_STYLE = re.compile(r"""\sstyle\s*=\s*["']""", re.I)
 # Layout smells: styling via bare section/h1 as primary hooks in page CSS files
@@ -224,17 +223,30 @@ def _check_widget_js(path: Path) -> list[str]:
     return errors
 
 
-def _check_lead_js_form_sent(path: Path) -> list[str]:
-    """lead_form.js calls form_sent; its only JSON bodies are {session_id: …} (no form values)."""
+def _check_lead_js_no_form_sent(path: Path) -> list[str]:
+    """S3a: lead_form.js must not call the EU form_sent / chat/miss marker URL."""
     rel = path.relative_to(REPO)
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
-    if "form_sent" not in text:
-        errors.append(f"{rel}: chat hand-off form_sent call missing")
-    calls = len(LEAD_JS_JSON_CALL.findall(text))
-    allowed = len(LEAD_JS_FORM_SENT_BODY.findall(text))
-    if allowed == 0 or calls != allowed:
-        errors.append(f"{rel}: JSON request bodies must be {{session_id: …}} only (form_sent)")
+    for needle in LEAD_JS_FORM_SENT_FORBIDDEN:
+        if needle in text:
+            errors.append(f"{rel}: must not call EU marker ({needle!r})")
+    return errors
+
+
+def _check_widget_estimate(path: Path) -> list[str]:
+    """Widget posts to /estimate with mode mock (string presence)."""
+    rel = path.relative_to(REPO)
+    text = path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    if "/estimate" not in text:
+        errors.append(f"{rel}: estimate call missing (/estimate)")
+    if 'mode: "mock"' not in text and 'mode:"mock"' not in text:
+        # payload uses { mode: "mock" } object literal
+        if "mode" not in text or "mock" not in text:
+            errors.append(f"{rel}: estimate mode mock missing")
+        elif not re.search(r"""mode\s*:\s*["']mock["']""", text):
+            errors.append(f"{rel}: estimate mode mock missing")
     return errors
 
 
@@ -351,10 +363,11 @@ def check() -> int:
                 errors.append(f"pd_redact.js missing placeholder {ph}")
     if widget.is_file():
         errors.extend(_check_widget_js(widget))
+        errors.extend(_check_widget_estimate(widget))
     if config_js.is_file():
         errors.extend(_check_config_js(config_js))
     if lead_js.is_file():
-        errors.extend(_check_lead_js_form_sent(lead_js))
+        errors.extend(_check_lead_js_no_form_sent(lead_js))
 
     for w in warnings:
         print(f"WARN: {w}")

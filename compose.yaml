@@ -1,0 +1,65 @@
+# EU backend — chat (:8080) + mock estimate (:8081) + optional Caddy (80/443).
+#
+# Mode A — clean VPS (compose owns public HTTP/HTTPS):
+#   docker compose --profile with-caddy up -d
+#
+# Mode B — host already has Caddy (typical for this VPS):
+#   docker compose up -d                    # only chat + mock
+#   Merge the site block from ./Caddyfile into the host Caddy config.
+#   reverse_proxy → 127.0.0.1:8080 (chat) and :8081 (mock).
+#
+# Other demos that currently bind :80: move them first (example bind :8088),
+# then attach this site block — refine on the host; see manuals/deploy.md.
+#
+# Disable mock only (chat stays up; /estimate may 502):
+#   docker compose stop mock
+#
+# Secrets: root .env (APP_ENV=prod + provider keys). Never commit .env.
+
+services:
+  chat:
+    build: .
+    container_name: agentslab-chat
+    env_file:
+      - .env
+    environment:
+      APP_ENV: prod
+    ports:
+      # Host-loopback only: public traffic must go through Caddy.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - chat_traces:/app/data/traces
+    restart: unless-stopped
+
+  mock:
+    build: .
+    container_name: agentslab-mock
+    command: ["python3", "scripts/mock_estimate/server.py"]
+    environment:
+      # Listen on all interfaces inside the container (host Caddy / compose network).
+      MOCK_ESTIMATE_HOST: "0.0.0.0"
+      MOCK_ESTIMATE_PORT: "8081"
+    ports:
+      - "127.0.0.1:8081:8081"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: agentslab-caddy
+    profiles: ["with-caddy"]
+    # Host network so the same Caddyfile (127.0.0.1:8080/8081) works for Mode A.
+    # Do not enable this profile if the host already runs Caddy on 80/443 (use Mode B).
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - chat
+      - mock
+    restart: unless-stopped
+
+volumes:
+  chat_traces:
+  caddy_data:
+  caddy_config:

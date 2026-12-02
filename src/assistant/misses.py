@@ -1,7 +1,7 @@
-"""KB-промахи: реестр `miss_id → session_id` в памяти и JSONL-журнал (D-004 v1.4).
+"""KB-промахи: реестр `miss_id → session_id` в памяти и JSONL-журнал (D-004 / D-031).
 
 JSONL — единственное место с текстом пользователя (редактированный вопрос). В записи нет
-`session_id`, IP, хеша IP; привязка к сессии живёт только в памяти (`MissRegistry`).
+`session_id`, IP, хеша IP; привязка к сессии живёт только в памяти (`MissRegistry`, hygiene).
 """
 
 from __future__ import annotations
@@ -13,14 +13,12 @@ import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 from zoneinfo import ZoneInfo
 
 MISS_SUBDIR = "kb_miss"
 DIR_MODE = 0o700
 FILE_MODE = 0o600
-
-MarkResult = Literal["new", "duplicate", "not_found"]
 
 
 def new_miss_id() -> str:
@@ -29,20 +27,18 @@ def new_miss_id() -> str:
 
 
 class MissRegistry:
-    """`miss_id → (session_id, created)` с TTL; помнит отмеченные id (идемпотентность)."""
+    """`miss_id → (session_id, created)` с TTL (in-memory hygiene; no form_sent binding)."""
 
     def __init__(self, *, ttl: timedelta, clock: Callable[[], datetime]) -> None:
         self._ttl = ttl
         self._clock = clock
         self._lock = threading.Lock()
         self._items: dict[str, tuple[str, datetime]] = {}
-        self._marked: set[str] = set()
 
     def _sweep(self, now: datetime) -> None:
         stale = [mid for mid, (_, created) in self._items.items() if now - created > self._ttl]
         for mid in stale:
             del self._items[mid]
-            self._marked.discard(mid)
 
     def register(self, miss_id: str, session_id: str) -> None:
         now = self._clock()
@@ -50,24 +46,19 @@ class MissRegistry:
             self._sweep(now)
             self._items[miss_id] = (session_id, now)
 
-    def mark(self, miss_id: str, session_id: str) -> MarkResult:
-        """`new` / `duplicate` (уже отмечен) / `not_found` (нет, истёк или чужая сессия)."""
+    def get(self, miss_id: str) -> str | None:
+        """Return owning session_id if the miss is still within TTL, else None."""
         now = self._clock()
         with self._lock:
+            self._sweep(now)
             item = self._items.get(miss_id)
             if item is None:
-                return "not_found"
+                return None
             owner, created = item
             if now - created > self._ttl:
                 del self._items[miss_id]
-                self._marked.discard(miss_id)
-                return "not_found"
-            if not secrets.compare_digest(owner, session_id):
-                return "not_found"
-            if miss_id in self._marked:
-                return "duplicate"
-            self._marked.add(miss_id)
-            return "new"
+                return None
+            return owner
 
 
 class MissLog:
@@ -144,6 +135,3 @@ class MissLog:
                 "tokens": dict(tokens),
             }
         )
-
-    def write_form_sent(self, miss_id: str) -> None:
-        self._append({"type": "form_sent", "miss_id": miss_id})

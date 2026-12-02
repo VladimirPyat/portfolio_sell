@@ -147,7 +147,11 @@ def make_settings(tmp_path: Path, *, app_env: str = "dev", **kwargs: Any) -> Set
     traces = kwargs.pop("traces_dir", tmp_path / "traces")
     prod_kwargs = dict(kwargs)
     prod_kwargs.setdefault("site_origin", "https://agents-lab.example")
-    prod_kwargs["cors"] = []
+    origin = str(prod_kwargs["site_origin"]).strip().rstrip("/")
+    # Prod CORS must be an explicit non-empty list including site_origin (S3a).
+    cors = prod_kwargs.get("cors")
+    if not cors or cors == ["*"]:
+        prod_kwargs["cors"] = [origin]
     cfg = write_config(tmp_path, profile_dict(traces_dir=traces, **kwargs),
                        profile_dict(traces_dir=traces, **prod_kwargs))
     return Settings(_env_file=None, APP_ENV=app_env, config_dir=cfg)  # type: ignore[call-arg]

@@ -1,4 +1,4 @@
-"""KB-miss JSONL + registry: fields, no linkable ids, day files, modes, form_sent (D-004 v1.4)."""
+"""KB-miss JSONL + registry: fields, no linkable ids, day files, modes (D-004 / D-031)."""
 
 from __future__ import annotations
 
@@ -79,28 +79,11 @@ def test_file_and_dir_modes(rig: Rig) -> None:
     assert stat.S_IMODE(rig.traces.stat().st_mode) == 0o700
 
 
-def test_form_sent_marker_once(rig: Rig) -> None:
-    miss_id, sid = _miss(rig)
-    assert rig.assistant.mark_form_sent(miss_id, sid) is True
-    assert rig.assistant.mark_form_sent(miss_id, sid) is True  # idempotent
+def test_miss_only_no_form_sent_lines(rig: Rig) -> None:
+    _miss(rig)
     recs = all_miss_records(rig.traces)
-    assert [r["type"] for r in recs] == ["miss", "form_sent"]
-    assert set(recs[1]) == {"type", "ts", "miss_id"} and recs[1]["miss_id"] == miss_id
-
-
-def test_form_sent_session_mismatch_rejected(rig: Rig) -> None:
-    miss_id, _ = _miss(rig)
-    other = rig.assistant.sessions.ensure(None)
-    assert rig.assistant.mark_form_sent(miss_id, other) is False
-    assert rig.assistant.mark_form_sent("m_unknownXXXXX", other) is False
-    assert [r["type"] for r in all_miss_records(rig.traces)] == ["miss"]
-
-
-def test_form_sent_expired_rejected(rig: Rig) -> None:
-    miss_id, sid = _miss(rig)
-    rig.clock.advance(minutes=1441)
-    assert rig.assistant.mark_form_sent(miss_id, sid) is False
-    assert [r["type"] for r in all_miss_records(rig.traces)] == ["miss"]
+    assert [r["type"] for r in recs] == ["miss"]
+    assert all(r["type"] != "form_sent" for r in recs)
 
 
 def test_registry_ttl_boundary() -> None:
@@ -110,17 +93,16 @@ def test_registry_ttl_boundary() -> None:
     reg = MissRegistry(ttl=timedelta(minutes=10), clock=clock)
     reg.register("m_aaaaaaaaaaaa", "s1")
     clock.advance(minutes=10)
-    assert reg.mark("m_aaaaaaaaaaaa", "s1") == "new"
-    assert reg.mark("m_aaaaaaaaaaaa", "s1") == "duplicate"
+    assert reg.get("m_aaaaaaaaaaaa") == "s1"
     reg.register("m_bbbbbbbbbbbb", "s1")
     clock.advance(minutes=11)
-    assert reg.mark("m_bbbbbbbbbbbb", "s1") == "not_found"
+    assert reg.get("m_bbbbbbbbbbbb") is None
+    assert reg.get("m_aaaaaaaaaaaa") is None
 
 
 def test_disabled_flag_writes_nothing(tmp_path: Path) -> None:
     rig = build_rig(tmp_path, enabled=False)
-    miss_id, sid = _miss(rig)
-    assert rig.assistant.mark_form_sent(miss_id, sid) is True
+    _miss(rig)
     assert not rig.traces.exists()
 
 

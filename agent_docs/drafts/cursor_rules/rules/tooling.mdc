@@ -7,7 +7,7 @@ alwaysApply: true
 
 **Role:** All agents when installing packages, downloading models/assets, or running lint/test/dev commands.
 
-**Context:** Drafted by @Architect (`/arch-bootstrap`) from masterplan v1.1; updated v1.3 (lead handler on RU hosting), v1.4 (API without uvicorn access log); @Planner may add rows for a stage after user ✅. Policy → `invariants.mdc` § EXTERNAL ACQUISITION; how to run commands → `command-execution.mdc`; folders → `paths-access.mdc`.
+**Context:** Drafted by @Architect (`/arch-bootstrap`) from masterplan v1.1; updated v1.3 (lead handler on RU hosting), v1.4 (API without uvicorn access log), **v1.5 / S3a** (Caddy path split chat vs mock estimate on `api.agents-lab.ru`); @Planner may add rows for a stage after user ✅. Policy → `invariants.mdc` § EXTERNAL ACQUISITION; how to run commands → `command-execution.mdc`; folders → `paths-access.mdc`.
 
 **Instruction:**
 1. Do not change lockfiles, install packages, download models/weights, or pull large assets unless the approved plan/instructions say so **or** the user explicitly approves.
@@ -39,10 +39,23 @@ alwaysApply: true
 | Type check | `scripts/dev/typecheck.sh` or `uv run --locked mypy src/ dev/ deploy/sweb/` |
 | Security | `uv run --locked bandit -r src/ dev/ deploy/sweb/ -ll` |
 | All offline gates | `scripts/dev/check.sh` |
-| App (API) | `scripts/dev/run.sh` or `uv run --locked uvicorn api.main:app --app-dir src --host 127.0.0.1 --port 8080 --no-access-log` (single worker; access log = own metadata-only middleware, no client IP — D-025) |
-| Analogs index build | `uv run --locked python -m dev.analogs_build …` (exact flags per S2 instructions) |
+| App (API / chat) | `scripts/dev/run.sh` or `uv run --locked uvicorn api.main:app --app-dir src --host 127.0.0.1 --port 8080 --no-access-log` (single worker; access log = own metadata-only middleware, no client IP — D-025). Chat process: `/chat`, `/health` only — **no** `/estimate`, **no** `form_sent` |
+| Mock estimate (S3a) | `python scripts/mock_estimate/server.py` (or compose service); default port **8081** (`MOCK_ESTIMATE_PORT`); stdlib only; canned `POST /estimate` with `mode: mock` — D-030 |
+| Analogs index build | `uv run --locked python -m dev.analogs_build …` (deferred / not launch scope) |
 | Eval | `uv run --locked python -m dev.eval …` (live steps → item 5) |
 | Landing site check | `uv run --locked python -m dev.site_check` |
+
+## EU deploy path split (D-030, S3a)
+
+| Setting | Value |
+|---|---|
+| Public host | `api.agents-lab.ru` (DNS A → EU VPS IPv4 in `manuals/deploy.md`; TLS via Caddy) |
+| Chat upstream | Caddy `/chat*` and `/health*` → chat container/process `:8080` (this repo) |
+| Estimate upstream | Caddy `/estimate*` → mock `:8081` now; swap to external KP later without redeploying chat |
+| Compose / files | root `Dockerfile`, `compose.yaml`, `Caddyfile` (create in S3a if missing); host Caddy may already exist — merge site block; other demos off :80 (e.g. `:8088`); secrets in host `.env` only |
+| Prod CORS | Allowlist both `https://www.agents-lab.ru` and `https://agents-lab.ru` |
+| Logging | No client IP in Caddy/access formats we control (D-025) |
+| Owner steps | DNS + TLS verify → `manuals/deploy.md` (Russian); agents never hold hosting credentials |
 
 `pyproject.toml` keeps caches inside the project: `[tool.pytest.ini_options] cache_dir = ".cache/pytest"`, `[tool.ruff] cache-dir = ".cache/ruff"`, `[tool.mypy] cache_dir = ".cache/mypy"`. Pytest markers `live` and `live_mail` are registered and deselected by default.
 

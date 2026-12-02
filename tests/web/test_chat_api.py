@@ -1,4 +1,4 @@
-"""POST /chat and POST /chat/miss/{miss_id}/form_sent via TestClient (http_api.md S1)."""
+"""POST /chat via TestClient (http_api.md S1 / S3a — no form_sent)."""
 
 from __future__ import annotations
 
@@ -190,50 +190,19 @@ def test_error_bodies_do_not_echo_input(api: Api) -> None:
         assert marker not in resp.text
 
 
-# ---- form_sent --------------------------------------------------------------------------------
+# ---- miss → feedback_form (no form_sent route) -----------------------------------------------
 
 
-def _miss(api: Api) -> tuple[str, str]:
+def test_miss_returns_miss_id_without_form_sent_route(api: Api) -> None:
     api.cls.push(classify(tags=[]))
     body = api.chat("квантовая хромодинамика").json()
-    return body["miss_id"], body["session_id"]
-
-
-def test_form_sent_200_idempotent_and_404(api: Api) -> None:
-    miss_id, sid = _miss(api)
-    url = f"/chat/miss/{miss_id}/form_sent"
-    assert api.client.post(url, json={"session_id": sid}).json() == {"ok": True}
-    again = api.client.post(url, json={"session_id": sid})
-    assert again.status_code == 200 and again.json() == {"ok": True}
-    assert [r["type"] for r in all_miss_records(api.traces)] == ["miss", "form_sent"]
-    other = api.client.post(url, json={"session_id": "someone_else_session"})
-    assert other.status_code == 404 and other.json() == {"error": "not_found"}
-    unknown = api.client.post("/chat/miss/m_AAAAAAAAAAAA/form_sent", json={"session_id": sid})
-    assert unknown.status_code == 404
-    malformed = api.client.post("/chat/miss/xx/form_sent", json={"session_id": sid})
-    assert malformed.status_code == 404
-    assert [r["type"] for r in all_miss_records(api.traces)] == ["miss", "form_sent"]
-
-
-def test_form_sent_expired_404(api: Api) -> None:
-    miss_id, sid = _miss(api)
-    api.clock.advance(minutes=1441)
-    resp = api.client.post(f"/chat/miss/{miss_id}/form_sent", json={"session_id": sid})
-    assert resp.status_code == 404
-
-
-def test_form_sent_not_counted(api: Api) -> None:
-    miss_id, sid = _miss(api)  # chat_left 4
-    for _ in range(3):
-        api.client.post(f"/chat/miss/{miss_id}/form_sent", json={"session_id": sid})
-    api.cls.push(classify("off_topic", None, reason="unrelated"))
-    assert api.chat("x").json()["chat_left"] == 3
-
-
-def test_form_sent_bad_body(api: Api) -> None:
-    miss_id, _ = _miss(api)
-    resp = api.client.post(f"/chat/miss/{miss_id}/form_sent", json={"name": "Иван"})
-    assert resp.status_code in {400, 404}
+    assert body["action"] == "feedback_form" and body["miss_id"].startswith("m_")
+    assert [r["type"] for r in all_miss_records(api.traces)] == ["miss"]
+    gone = api.client.post(
+        f"/chat/miss/{body['miss_id']}/form_sent",
+        json={"session_id": body["session_id"]},
+    )
+    assert gone.status_code == 404
 
 
 # ---- CORS -------------------------------------------------------------------------------------
@@ -251,8 +220,6 @@ def test_cors_preflight_dev(api: Api) -> None:
     assert resp.headers["access-control-allow-origin"] == "*"
     assert "POST" in resp.headers["access-control-allow-methods"]
     assert "access-control-allow-credentials" not in resp.headers
-    assert _preflight(api.client, "http://x", "/chat/miss/m_AAAAAAAAAAAA/form_sent"
-                      ).status_code == 200
 
 
 def test_cors_preflight_prod(tmp_path: Path) -> None:
@@ -261,6 +228,31 @@ def test_cors_preflight_prod(tmp_path: Path) -> None:
     assert ok.status_code == 200 and ok.headers["access-control-allow-origin"] == SITE
     bad = _preflight(api.client, "https://evil.example")
     assert bad.status_code == 400 and "access-control-allow-origin" not in bad.headers
+
+
+def test_cors_preflight_prod_www_and_apex(tmp_path: Path) -> None:
+    """S3a: prod allowlist must accept both www and apex; reject a random origin."""
+    www = "https://www.agents-lab.ru"
+    apex = "https://agents-lab.ru"
+    api = _api(
+        tmp_path,
+        app_env="prod",
+        site_origin=www,
+        cors=[www, apex],
+    )
+    for origin in (www, apex):
+        ok = _preflight(api.client, origin)
+        assert ok.status_code == 200
+        assert ok.headers["access-control-allow-origin"] == origin
+    bad = _preflight(api.client, "https://evil.example")
+    assert bad.status_code == 400
+    assert "access-control-allow-origin" not in bad.headers
+
+
+def test_chat_app_has_no_estimate_route(api: Api) -> None:
+    """Estimate is a separate mock process; chat FastAPI must not serve /estimate."""
+    resp = api.client.post("/estimate", json={"mode": "mock"})
+    assert resp.status_code == 404
 
 
 # ---- server-side redaction --------------------------------------------------------------------

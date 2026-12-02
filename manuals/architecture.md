@@ -4,7 +4,7 @@
 
 ## Назначение
 
-Маркетинговый лендинг + чат-ассистент + оценщик ТЗ (S2a CLI). EU-бэкенд (`core`, `llm`, `guard`, `kb`, `assistant`, `estimator`, `pricing`, `analogs`, `api` — `GET /health`, `POST /chat`, отметка `form_sent`; HTTP estimate — S2b), статический сайт с двумя кейсами и **форма заявки** с обработчиком на RU-хостинге (письмо владельцу на Яндекс Почту). Чат не собирает контакты.
+Маркетинговый лендинг + чат-ассистент + оценщик ТЗ (S2a CLI). EU-бэкенд: процесс **chat** (`GET /health`, `POST /chat`) и отдельный процесс **mock estimate** (`POST /estimate`, `mode: mock`); публично — `api.agents-lab.ru` через Caddy (path split). Статический сайт с кейсами и **форма заявки** на RU-хостинге (письмо владельцу на Яндекс Почту). Чат не собирает контакты; после заявки EU-маркер `form_sent` не вызывается.
 
 ## Структура проекта
 
@@ -20,9 +20,9 @@ src/
   pricing/           # score_units (R1–R4) + legacy score; formatters
   proposal/          # KpDocument + plain-text render (HTML Jinja — S2b)
   analogs/           # lookup индекса аналогов (только агрегаты)
-  api/               # FastAPI: GET /health, POST /chat, POST /chat/miss/{miss_id}/form_sent; свой access-лог
+  api/               # FastAPI: GET /health, POST /chat; свой access-лог (без IP); /estimate здесь нет
 config/
-  app.yaml           # профили dev/prod: лимиты, chat, kb, ip, traces, estimate, log_level, site_origin
+  app.yaml           # профили dev/prod: лимиты, chat, kb, ip, traces, estimate, log_level, site_origin, cors_origins
   llm/               # providers.yaml + task YAML (чат + estimate_*)
   estimator/         # profile, questions, blocks, stack_catalog
   pricing/           # catalog.yaml, rates.yaml
@@ -37,7 +37,7 @@ ai_landing/
     layout.css       # оболочка страницы
     components.css   # кнопки, карточки, виджет, форма заявки
     pages/           # home, case, faq, about, lead
-  js/                # config (адрес API) + pd_redact + widget (строит чат сам) + lead_form
+  js/                # config (адрес API) + pd_redact + widget (чат + POST /estimate mock) + lead_form
   cases/             # HTML-витрина кейсов
   lead.html          # форма заявки; thanks.html — «Спасибо»
 deploy/sweb/         # RU-хостинг (sweb): обработчик формы, только stdlib
@@ -48,7 +48,7 @@ deploy/sweb/         # RU-хостинг (sweb): обработчик формы
   probe/             # probe.cgi — разовая проба хостинга
   state/             # локальная очередь/счётчики/журнал (в gitignore, создаётся сам)
 dev/
-  site_check/        # проверка лендинга (секреты, CDN, inline style, форма заявки, скрипты виджета, D-029) + секреты deploy/sweb
+  site_check/        # проверка лендинга (секреты, CDN, форма, виджет /estimate, нет form_sent) + секреты deploy/sweb
   analogs_build/     # CSV → профили → data/analogs/index.jsonl (без текстовых полей)
   eval/              # CLI: estimate, sample, prelabel, review-*, run, report
 tests/
@@ -56,8 +56,12 @@ tests/
 scripts/
   dev/               # env, test, lint, typecheck, check, run
   estimator/         # estimate.sh; live_batch.sh (build-index / prelabel / eval-run)
-  deploy/            # build_sweb_bundle.sh — архив для загрузки на sweb
+  mock_estimate/     # stdlib HTTP: canned POST /estimate mode=mock (порт 8081)
+  deploy/            # build_sweb_bundle.sh — архив для sweb (--api-base https://api.agents-lab.ru)
   maintenance/       # prune_traces.py — чистка журнала KB-промахов по сроку (по умолчанию сухой прогон)
+Dockerfile           # образ chat (uvicorn --no-access-log, один worker)
+compose.yaml         # chat :8080 + mock :8081; опционально Caddy (profile with-caddy)
+Caddyfile            # api.agents-lab.ru: path split chat/mock, лог без IP клиента
 data/                # индекс аналогов, eval, traces, tmp (часть в gitignore)
   analogs/           # index.jsonl + build_report.md (gitignore; без title/description/url)
   eval/work/estimator/   # profiles_all, sample, labels_* (gitignore; может содержать текст ТЗ)
@@ -82,7 +86,9 @@ agent_docs/          # планы и инструкции агентов
 - **pricing** — `score_units` (часы юнитов × rate_class, reserve, calendar, `term_ru`/`price_ru`) и legacy `score` для blocks/items; чувствительность без I/O.
 - **proposal** — схема `KpDocument`, fill из estimate, `render_kp_text` (stdlib). Judge KP — только eval (`dev.eval kp-judge`), не runtime сайта.
 - **analogs** — lookup `data/analogs/index.jsonl` по категории / семейству / тегам; наружу только агрегаты (без id/текста). Нет файла → пустой индекс, `confidence=low`.
-- **api** — `GET /health`, `POST /chat`, `POST /chat/miss/{miss_id}/form_sent`. CORS: `dev` — открыт (без cookies), `prod` — только `site_origin`; методы GET/POST/OPTIONS. Access-лог uvicorn выключен, свой — только метод, шаблон маршрута, статус, длительность. Один процесс (сессии и лимиты в памяти). Заявки и HTTP estimate в этот API **не** входят (estimate — S2b).
+- **api (chat)** — `GET /health`, `POST /chat`. CORS: `dev` — открыт (без cookies), `prod` — allowlist `cors_origins` (www + apex). Методы GET/POST/OPTIONS. Access-лог uvicorn выключен, свой — только метод, шаблон маршрута, статус, длительность. Один процесс (сессии и лимиты в памяти). Маршрута `form_sent` нет. HTTP `/estimate` в этом процессе **нет**.
+- **mock_estimate** (`scripts/mock_estimate/`) — отдельный stdlib-сервер на `:8081`: `POST /estimate` с `mode: "mock"` → canned JSON (сообщение + CTA на заявку). Можно остановить независимо от chat; публичный `/estimate` тогда может дать 502.
+- **Caddy** — публичный хост `api.agents-lab.ru`: `/chat*`+`/health*` → :8080, `/estimate*` → :8081; TLS; access-лог без IP клиента. Подробности — [deploy.md](deploy.md).
 - **lead_handler** (`deploy/sweb/`) — единственный канал персональных данных. Отдельный от `src/` пакет на стандартной библиотеке Python: не импортирует `src/`, работает как CGI на хостинге и как локальный сервер `serve`.
 - **content → ai_landing** — факты в markdown; HTML — витрина. При расхождении побеждает `content/`.
 
@@ -113,14 +119,14 @@ agent_docs/          # планы и инструкции агентов
 | `ps_widget_history_v1` | последние 40 реплик для показа на других страницах (уже замаскированные) |
 | `ps_chat_miss_v1` | `{miss_id, session_id, question}` — вопрос без ответа, ожидающий отправки через форму |
 
-Кнопка «Оценить ТЗ» в S1 — только текст-заглушка в чате, без запроса к бэкенду и без списания лимита.
+Кнопка «Оценить ТЗ» → `POST {apiBase}/estimate` с `{mode:"mock", session_id?}` (в проде тот же хост, Caddy → mock :8081). Ответ 200 — текст `message` + CTA на заявку; ошибка — дружелюбная фраза + CTA. Лимит чата не списывается. Локально без path-split виджет бьёт в `:8080` и получит ошибку оценки — для локального smoke используйте curl на `:8081` или временный Caddy (см. [quickstart.md](quickstart.md)).
 
-**Чат (EU-бэкенд).** Виджет маскирует ПД и шлёт `POST /chat {message, session_id?}` — только новое сообщение, историю держит сервер:
+**Чат (EU, процесс chat).** Виджет маскирует ПД и шлёт `POST /chat {message, session_id?}` — только новое сообщение, историю держит сервер:
 
 1. IP клиента (`ip.source`) → проверка размера (пустое / длиннее лимита — без учёта в лимите) → дневной лимит → повторная маскировка ПД на сервере;
 2. классификатор: `off_topic` (шаблон отказа) / `own_project` (совет нажать «Оценить ТЗ») / `site_kb`;
 3. для `site_kb` — поиск в KB и ответ модели строго по найденным записям; нет ответа → шаблон, `miss_id` и запись в журнал промахов, виджет показывает кнопку «Отправить вопрос владельцу»: сохраняет `ps_chat_miss_v1` и открывает `/lead.html` в той же вкладке, где `lead_form.js` подставляет вопрос в поле «Коротко о задаче» (можно изменить);
-4. после успешной отправки формы `lead_form.js` один раз вызывает `POST /chat/miss/{miss_id}/form_sent` с телом `{session_id}` (без данных формы, ошибки игнорируются) и удаляет `ps_chat_miss_v1` — в журнал добавляется отметка.
+4. после успешной отправки формы `lead_form.js` только очищает `ps_chat_miss_v1` — **без** вызова EU.
 
 Ошибки API в виджете: `empty` / `too_long` — подсказка под сообщениями; `limit_chat` — «Лимит сообщений на сегодня исчерпан» + кнопка заявки; `provider_unavailable` / `internal` / `invalid` / нет связи — «Сейчас не получается ответить» + кнопка заявки и контакты.
 
@@ -128,12 +134,12 @@ agent_docs/          # планы и инструкции агентов
 
 | Данные | Где | Сколько |
 |--------|-----|---------|
-| История диалога (маскированный текст) | память процесса, по `session_id` | до 40 сообщений, ~2 ч с последнего сообщения; теряется при рестарте |
+| История диалога (маскированный текст) | память процесса chat, по `session_id` | до 40 сообщений, ~2 ч с последнего сообщения; теряется при рестарте |
 | Счётчики лимитов | память, ключ — хеш IP с солью дня | до полуночи (Москва) |
-| Вопросы без ответа (маскированные) + отметка `form_sent` | `data/traces/kb_miss/YYYY-MM-DD.jsonl` (файлы 600) | 30 дней, чистит `scripts/maintenance/prune_traces.py` |
+| Вопросы без ответа (маскированные) | `data/traces/kb_miss/YYYY-MM-DD.jsonl` (файлы 600) | 30 дней, чистит `scripts/maintenance/prune_traces.py` |
 | Логи приложения | stderr | только метаданные: маршрут, статус, время, intent/kind/action, токены, модель, версия промпта |
 
-В журнале промахов нет `session_id`, IP и хеша IP — связь `miss_id → session_id` есть только в памяти (для проверки `form_sent`). IP не пишется никуда.
+В журнале промахов нет `session_id`, IP и хеша IP, строк `form_sent`. IP не пишется никуда.
 
 **Заявка.** Кнопка «Оставить заявку» (шапка каждой страницы и виджет) → `lead.html` → `POST /lead` на тот же домен → `.htaccess` → `lead.cgi` → `lead_handler`:
 
@@ -147,8 +153,8 @@ agent_docs/          # планы и инструкции агентов
 
 ## Деплой EU-бэкенда (статус)
 
-Реализовано локально: `scripts/dev/run.sh` — один worker uvicorn на `127.0.0.1:8080` с `--no-access-log`, свой access-лог без IP. Профиль `ip` и `trusted_proxy` в коде есть; **production-топология (Caddy/Docker, CIDR доверенного прокси, отключение IP в access-логе прокси) ещё не зафиксирована владельцем** — см. `agent_docs/reports/BLOCKED.md` (API-001). Пока в tracked `prod` стоит `ip.source: direct` (с предупреждением при загрузке).
+В репозитории: `Dockerfile`, `compose.yaml` (chat + mock), `Caddyfile` (`api.agents-lab.ru`, path split, лог без IP). Локально: `scripts/dev/run.sh` (chat :8080) и `python scripts/mock_estimate/server.py` (:8081). Prod `ip.source: trusted_proxy` с placeholder loopback — на VPS владелец при необходимости уточняет CIDR Caddy. Пошаговый чеклист DNS/TLS/compose — [deploy.md](deploy.md) § «Бэкенд ассистента (EU)».
 
 ## Открытые вопросы реализации
 
-HITL: финальные policy/consent/FAQ, в том числе раздел «Чат-помощник» в политике и заметка виджета о ПД (D-029; названия провайдеров LLM — TODO владельца); вычитка шаблонов бота (`content/site/assistant.md`) и текстов виджета (`content/site/widget.md`); провайдер LLM — Qwen, резерв OpenAI переключается конфигом (автоматического переключения нет); результаты пробы sweb (HTTPS, Python, порты SMTP, cron, `mod_rewrite`) и решение sweb / RU VPS; счётчик Метрики (при финальном деплое); опционально домен для демо Case B; опционально операционные цифры для Case A; **EU reverse-proxy CIDR для `ip.trusted_proxies` (API-001)**.
+HITL: финальные policy/consent/FAQ (D-029; названия провайдеров LLM — TODO владельца); вычитка шаблонов бота и виджета; счётчик Метрики; снятие `--noindex` после legal; уточнение `ip.trusted_proxies` на живом VPS при странных лимитах.
