@@ -8,8 +8,8 @@
 #   Merge the site block from ./Caddyfile into the host Caddy config.
 #   reverse_proxy → 127.0.0.1:8080 (chat) and :8081 (mock).
 #
-# Other demos that currently bind :80: move them first (example bind :8088),
-# then attach this site block — refine on the host; see manuals/deploy.md.
+# Price agent: move off :80 → :8088; Caddyfile proxies http://193.228.139.99 → :8088.
+# Old KP demo stays on :8888. See manuals/deploy.md.
 #
 # Disable mock only (chat stays up; /estimate may 502):
 #   docker compose stop mock

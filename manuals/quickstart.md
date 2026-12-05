@@ -73,13 +73,34 @@ curl -s -X POST http://127.0.0.1:8081/estimate \
 ```bash
 # 1 — chat :8080
 scripts/dev/run.sh
-# 2 — mock :8081 (нужен для кнопки «Оценить ТЗ» только если есть local path-split; иначе curl на :8081)
-python scripts/mock_estimate/server.py
+# 2 — mock :8081
+python3 scripts/mock_estimate/server.py
 # 3 — лендинг + форма заявки
 cd deploy/sweb && uv run --locked python -m lead_handler serve   # http://127.0.0.1:5500
 ```
 
-Откройте любую страницу на `http://127.0.0.1:5500/` и нажмите «Чат». Виджет берёт адрес из `ai_landing/js/config.js` (`http://127.0.0.1:8080`). Локально chat и estimate на разных портах: кнопка «Оценить ТЗ» бьёт в `apiBase/estimate` (тот же хост) — без локального Caddy получите дружелюбную ошибку оценки; smoke оценки — curl на `:8081`. В проде один хост `https://api.agents-lab.ru` (см. [deploy.md](deploy.md)).
+Откройте `http://127.0.0.1:5500/` → «Чат». Виджет: `ai_landing/js/config.js` → `apiBase: http://127.0.0.1:8080`.  
+Без path-split кнопка «Оценить ТЗ» бьёт в `:8080/estimate` и покажет дружелюбную ошибку; mock отдельно: `curl` на `:8081`.
+
+### Локально как в проде (path-split: чат + заглушка оценки)
+
+Нужен установленный [Caddy](https://caddyserver.com/docs/install). Четыре терминала:
+
+```bash
+source scripts/dev/env.sh
+scripts/dev/run.sh                         # :8080 chat
+python3 scripts/mock_estimate/server.py    # :8081 mock
+caddy run --config Caddyfile.local         # :9080 path-split
+cd deploy/sweb && uv run --locked python -m lead_handler serve   # :5500 сайт
+```
+
+В `ai_landing/js/config.js` **временно** поставьте:
+
+```js
+window.AgentsLabConfig = { apiBase: "http://127.0.0.1:9080", maxMessageChars: 1000 };
+```
+
+Не коммитьте этот `apiBase` (в репо по умолчанию остаётся `:8080`). С сайта на `:5500`: чат → `/chat`, «Оценить ТЗ» → `/estimate` (mock). В проде тот же path-split на `https://api.agents-lab.ru` (см. [deploy.md](deploy.md)).
 
 Что проверить:
 

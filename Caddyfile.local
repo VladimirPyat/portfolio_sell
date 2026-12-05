@@ -1,0 +1,23 @@
+# Local path-split (dev only) — same routes as prod api.agents-lab.ru, no TLS.
+# Requires chat :8080 and mock :8081 already running.
+#
+#   caddy run --config Caddyfile.local
+# Then set ai_landing/js/config.js apiBase temporarily to:
+#   http://127.0.0.1:9080
+# (tracked default stays http://127.0.0.1:8080 for chat-only without Caddy).
+# See manuals/quickstart.md § «Локально как в проде (path-split)».
+
+:9080 {
+	handle /estimate* {
+		reverse_proxy 127.0.0.1:8081
+	}
+	handle /chat* {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle /health* {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

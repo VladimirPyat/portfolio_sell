@@ -1,14 +1,19 @@
-# Public API host for Agents Lab (EU VPS).
-# Owner merges this site block into host Caddy when compose profile with-caddy is unused.
+# Public routing on the EU VPS (merge into host Caddy, or use compose profile with-caddy).
 #
-# Path split (D-030):
-#   /chat*  + /health*  → chat  :8080
-#   /estimate*          → mock  :8081
+# Ports on this host (owner lock):
+#   8080 — FAQ chat API (this repo)
+#   8081 — estimate mock / future KP API
+#   8888 — old KP demo agent (keep for now; link from site; disable later)
+#   8088 — price-list agent (was on :80; keep long-term)
+#   80/443 — Caddy only
 #
-# Other demos that used to own :80: move them first (example:
-#   reverse_proxy localhost:8088
-# as a separate site or handle — do not invent real demo hostnames here).
-# Confirm nothing unexpected still binds 80/443 before cutover — manuals/deploy.md.
+# Path split for api.agents-lab.ru (D-030):
+#   /chat*  + /health*  → 127.0.0.1:8080
+#   /estimate*          → 127.0.0.1:8081
+#
+# Bare IP http://193.228.139.99/ must keep showing the price agent → proxy to :8088
+# (no redirect). Move the price process off :80 onto :8088 before Caddy binds 80/443.
+# See manuals/deploy.md.
 
 api.agents-lab.ru {
 	encode gzip
@@ -45,5 +50,13 @@ api.agents-lab.ru {
 	}
 }
 
-# Mode A (compose profile with-caddy) uses network_mode: host, so these
-# 127.0.0.1 targets stay valid. Mode B (host Caddy) imports this same block.
+# Price-list agent: same URL as before (http://193.228.139.99/), backend on :8088.
+# Host match = bare IP so it does not steal api.agents-lab.ru HTTP/ACME on :80.
+http://193.228.139.99 {
+	encode gzip
+	reverse_proxy 127.0.0.1:8088
+}
+
+# Mode A (compose profile with-caddy) uses network_mode: host, so 127.0.0.1
+# targets stay valid. Mode B (host Caddy) imports these same blocks.
+# Old KP demo stays on :8888 outside Caddy for now (http://193.228.139.99:8888/).
