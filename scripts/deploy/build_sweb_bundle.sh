@@ -92,6 +92,11 @@ if [[ -n "${API_BASE}" ]]; then
   sed -i -E "s|apiBase: \"[^\"]*\"|apiBase: \"${API_BASE}\"|" "${CONFIG_JS}"
   grep -q "apiBase: \"${API_BASE}\"" "${CONFIG_JS}" \
     || { echo "ERROR: failed to set apiBase in ${CONFIG_JS}" >&2; exit 1; }
+  if grep -q 'estimateBase:' "${CONFIG_JS}"; then
+    sed -i -E "s|estimateBase: \"[^\"]*\"|estimateBase: \"${API_BASE}\"|" "${CONFIG_JS}"
+    grep -q "estimateBase: \"${API_BASE}\"" "${CONFIG_JS}" \
+      || { echo "ERROR: failed to set estimateBase in ${CONFIG_JS}" >&2; exit 1; }
+  fi
 fi
 API_BASE_SHOWN="$(grep -oE 'apiBase: "[^"]*"' "${CONFIG_JS}" | head -n 1 || true)"
 

@@ -9,21 +9,31 @@ Env:
   MOCK_ESTIMATE_HOST  bind address (default 127.0.0.1; use 0.0.0.0 in Docker)
   MOCK_CORS_ORIGINS   comma-separated Origin allowlist (default: both prod
                       site URLs + common localhost origins)
+  MOCK_ESTIMATE_LIMIT_PER_DAY  estimates per client hash / day (default 1;
+                      0 = unlimited)
+  MOCK_ESTIMATE_FORCE_ERROR    non-empty → every valid POST /estimate returns
+                      500 {error:"error", message:<value or default>}
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import secrets
 import sys
+import threading
 import time
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
 DEFAULT_PORT = 8081
 DEFAULT_HOST = "127.0.0.1"
+DEFAULT_LIMIT_PER_DAY = 1
 MAX_TZ_CHARS = 4000
+DEFAULT_FORCE_ERROR_MESSAGE = "mock estimate forced failure"
 
 DEFAULT_CORS = (
     "https://www.agents-lab.ru,"
@@ -54,9 +64,78 @@ def _cors_origins() -> set[str] | None:
 
 def _log(method: str, path: str, status: int, started: float) -> None:
     duration_ms = int((time.perf_counter() - started) * 1000)
-    # Metadata only: never body, never IP.
+    # Metadata only: never body, never IP, never IP hash.
     print(f"mock_estimate method={method} path={path} status={status} duration_ms={duration_ms}",
           file=sys.stderr, flush=True)
+
+
+def error_body(code: str, message: str | None = None) -> dict[str, Any]:
+    """JSON error: `error` code plus optional operator/debug `message`."""
+    body: dict[str, Any] = {"error": code}
+    text = (message or "").strip()
+    if text:
+        body["message"] = text
+    return body
+
+
+def limit_per_day() -> int:
+    raw = os.environ.get("MOCK_ESTIMATE_LIMIT_PER_DAY", str(DEFAULT_LIMIT_PER_DAY)).strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_LIMIT_PER_DAY
+    return value if value >= 0 else DEFAULT_LIMIT_PER_DAY
+
+
+def force_error_message() -> str | None:
+    raw = os.environ.get("MOCK_ESTIMATE_FORCE_ERROR", "").strip()
+    if not raw or raw in {"0", "false", "no"}:
+        return None
+    if raw in {"1", "true", "yes"}:
+        return DEFAULT_FORCE_ERROR_MESSAGE
+    return raw
+
+
+class DailyHashLimiter:
+    """In-memory daily counter keyed by a salted hash of the client address.
+
+    Salt and counters rotate on the local calendar day. Nothing is logged.
+    `limit == 0` means unlimited.
+    """
+
+    def __init__(self, limit: int) -> None:
+        self.limit = max(0, int(limit))
+        self._lock = threading.Lock()
+        self._day = date.today()
+        self._salt = secrets.token_bytes(16)
+        self._counts: dict[str, int] = {}
+
+    def _rotate_if_needed(self) -> None:
+        today = date.today()
+        if today != self._day:
+            self._day = today
+            self._salt = secrets.token_bytes(16)
+            self._counts.clear()
+
+    def allow(self, client_id: str) -> bool:
+        if self.limit == 0:
+            return True
+        ident = client_id or "unknown"
+        key = hashlib.sha256(self._salt + ident.encode("utf-8")).hexdigest()
+        with self._lock:
+            self._rotate_if_needed()
+            used = self._counts.get(key, 0)
+            if used >= self.limit:
+                return False
+            self._counts[key] = used + 1
+            return True
+
+
+def attach_runtime(server: ThreadingHTTPServer, *, limit: int | None = None) -> None:
+    """Bind a per-process limiter to the HTTP server (tests share this helper)."""
+    server.estimate_limiter = DailyHashLimiter(  # type: ignore[attr-defined]
+        limit_per_day() if limit is None else limit
+    )
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -64,6 +143,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args: object) -> None:
         # Suppress default access log (would include client address).
+        return
+
+    def handle_error(self, request: object, client_address: object) -> None:
+        # Default handler prints the client address; keep logs metadata-only.
         return
 
     def _send(self, status: int, body: dict[str, Any], *, started: float,
@@ -149,7 +232,27 @@ class Handler(BaseHTTPRequestHandler):
             self._send(413, {"error": "too_long"}, started=started, origin=origin)
             return
         # session_id ignored; reserved for future KP
+        limiter = getattr(self.server, "estimate_limiter", None)
+        client_id = self.client_address[0] if self.client_address else "unknown"
+        if limiter is not None and not limiter.allow(client_id):
+            self._send(429, error_body("limit"), started=started, origin=origin)
+            return
+        forced = force_error_message()
+        if forced is not None:
+            raise RuntimeError(forced)
         self._send(200, CANNED, started=started, origin=origin)
+
+    def handle_one_request(self) -> None:  # noqa: N802
+        try:
+            super().handle_one_request()
+        except Exception as exc:  # noqa: BLE001 — mock must answer 500, not drop the socket
+            started = time.perf_counter()
+            origin = self.headers.get("Origin") if getattr(self, "headers", None) else None
+            text = str(exc).strip() or DEFAULT_FORCE_ERROR_MESSAGE
+            try:
+                self._send(500, error_body("error", text), started=started, origin=origin)
+            except Exception:  # noqa: BLE001
+                return
 
 
 def main() -> None:
@@ -161,6 +264,7 @@ def main() -> None:
         print(f"invalid MOCK_ESTIMATE_PORT={port_raw!r}", file=sys.stderr)
         sys.exit(2)
     server = ThreadingHTTPServer((host, port), Handler)
+    attach_runtime(server)
     print(f"mock_estimate listening on http://{host}:{port}", file=sys.stderr, flush=True)
     try:
         server.serve_forever()

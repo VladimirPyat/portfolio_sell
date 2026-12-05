@@ -127,7 +127,7 @@
 - [ ] DNS: `dig +short api.agents-lab.ru` → `193.228.139.99`
 - [ ] TLS: `https://api.agents-lab.ru/health` → `{"status":"ok"}` без предупреждения сертификата
 - [ ] Чат с `https://www.agents-lab.ru` (и по возможности с `https://agents-lab.ru`): виджет отвечает; в Network запросы на `https://api.agents-lab.ru/chat`
-- [ ] «Оценить ТЗ» → `POST …/estimate` с `mode: mock` → canned `message` + CTA на заявку (лимит чата не меняется)
+- [ ] Меню «Оценить ТЗ» / кнопка в чате → `/estimate.html` → форма `POST …/estimate` с `mode: mock` → canned `message` (лимит чата не меняется)
 - [ ] После успешной заявки с prefill из чата: в Network **нет** `form_sent` / `chat/miss`; письмо на RU пришло
 - [ ] (Опционально) mock остановлен → чат работает; оценка недоступна дружелюбно
 - [ ] Spot-check T-S1-02 (FAQ / кейс / маскировка телефона) — без полного legal-аудита

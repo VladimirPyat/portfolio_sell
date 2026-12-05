@@ -36,6 +36,8 @@ def mock_server(mock_mod: ModuleType, monkeypatch: pytest.MonkeyPatch):
         "MOCK_CORS_ORIGINS",
         "https://www.agents-lab.ru,https://agents-lab.ru",
     )
+    monkeypatch.setenv("MOCK_ESTIMATE_LIMIT_PER_DAY", "1")
+    monkeypatch.delenv("MOCK_ESTIMATE_FORCE_ERROR", raising=False)
     lines: list[str] = []
 
     def _capture(method: str, path: str, status: int, started: float) -> None:
@@ -50,6 +52,7 @@ def mock_server(mock_mod: ModuleType, monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(mock_mod, "_log", _capture)
     server = ThreadingHTTPServer(("127.0.0.1", 0), mock_mod.Handler)
+    mock_mod.attach_runtime(server, limit=1)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     host, port = server.server_address
@@ -154,6 +157,35 @@ def test_cors_rejects_unknown_origin_on_options(mock_server: dict) -> None:
     conn.close()
     assert status == 400
     assert allow is None
+
+
+def test_limit_one_per_day_second_request_is_limit(mock_server: dict) -> None:
+    first_status, first_data, _ = _post(mock_server, {"mode": "mock", "tz_text": "первое ТЗ"})
+    second_status, second_data, _ = _post(mock_server, {"mode": "mock", "tz_text": "второе ТЗ"})
+    assert first_status == 200
+    assert first_data["mode"] == "mock"
+    assert second_status == 429
+    assert second_data == {"error": "limit"}
+    blob = "\n".join(mock_server["lines"])
+    assert "первое ТЗ" not in blob
+    assert "второе ТЗ" not in blob
+    assert "127.0.0.1" not in blob
+
+
+def test_raised_error_returns_error_code_and_message(
+    mock_server: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom() -> str | None:
+        raise RuntimeError("simulated estimator crash")
+
+    monkeypatch.setattr(mock_server["mod"], "force_error_message", boom)
+    status, data, _ = _post(mock_server, {"mode": "mock"})
+    assert status == 500
+    assert data["error"] == "error"
+    assert data["message"] == "simulated estimator crash"
+    blob = "\n".join(mock_server["lines"])
+    assert "simulated estimator crash" not in blob
+    assert "status=500" in blob
 
 
 def test_health_ok(mock_server: dict) -> None:

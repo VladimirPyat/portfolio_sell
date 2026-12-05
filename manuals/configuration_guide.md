@@ -45,6 +45,8 @@
 | `MOCK_ESTIMATE_PORT` | `8081` | Порт HTTP |
 | `MOCK_ESTIMATE_HOST` | `127.0.0.1` | Адрес bind; в Docker compose — `0.0.0.0` |
 | `MOCK_CORS_ORIGINS` | www + apex + localhost | Allowlist Origin; `*` — отражать любой |
+| `MOCK_ESTIMATE_LIMIT_PER_DAY` | `1` | Сколько успешных/принятых `POST /estimate` на клиента в сутки; `0` — без лимита. При превышении: HTTP 429 `{error:"limit"}` |
+| `MOCK_ESTIMATE_FORCE_ERROR` | пусто | Непустое значение: каждый валидный запрос падает с HTTP 500 `{error:"error", message}`. `1` / `true` — текст по умолчанию |
 
 В проде Caddy отдаёт `/estimate*` на этот процесс. Остановка mock не трогает chat.
 

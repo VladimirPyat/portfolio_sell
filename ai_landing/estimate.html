@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Оценка ТЗ — Agents Lab</title>
+  <meta name="description" content="Проверка API оценки ТЗ Agents Lab: пока шаблонное КП. Демо полного оценщика — отдельная ссылка.">
+  <link rel="canonical" href="https://agents-lab.ru/estimate.html">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages/faq.css">
+  <link rel="stylesheet" href="css/pages/lead.css">
+  <link rel="stylesheet" href="css/pages/estimate.css">
+</head>
+<body class="page">
+  <div id="site-header">
+    <noscript>
+      <header class="site-header">
+        <div class="container site-header__inner">
+          <a class="brand" href="/index.html">Agents Lab</a>
+          <a class="btn btn--primary site-header__cta" href="/lead.html">Оставить заявку</a>
+        </div>
+      </header>
+    </noscript>
+  </div>
+
+  <main class="page__main">
+    <section class="section">
+      <div class="container lead-page">
+        <h1 class="page-title">Оценка ТЗ</h1>
+        <p class="page-lead">
+          Опишите задачу своими словами. Сейчас эта форма проверяет публичный API оценщика:
+          он пока возвращает шаблонное коммерческое предложение, без расчёта по вашему тексту.
+        </p>
+        <p class="estimate-demo">
+          Полноценный демо-оценщик с разбором ТЗ:
+          <a href="http://193.228.139.99:8888/" rel="noopener" target="_blank">http://193.228.139.99:8888/</a>
+        </p>
+
+        <form class="lead-form ym-hide-content" id="estimate-form">
+          <div class="lead-form__field">
+            <label class="lead-form__label" for="estimate-tz">Текст ТЗ</label>
+            <textarea class="lead-form__input lead-form__textarea ym-disable-keys" id="estimate-tz"
+                      name="tz_text" maxlength="4000" rows="8"
+                      placeholder="Опишите задачу, без персональных данных"></textarea>
+            <p class="lead-form__field-hint">Не больше 4000 символов. Телефоны, email и Telegram маскируются перед отправкой.</p>
+          </div>
+          <p class="lead-form__note" id="estimate-notice" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="estimate-submit" type="submit">Отправить на сервер</button>
+            <a class="btn btn--ghost" href="lead.html">Оставить заявку</a>
+          </div>
+          <p class="lead-form__status" id="estimate-status" role="status" aria-live="polite" hidden></p>
+        </form>
+
+        <div class="lead-result" id="estimate-result" hidden>
+          <h2 class="lead-result__title">Ответ API</h2>
+          <p class="lead-result__text" id="estimate-result-text"></p>
+          <a class="btn btn--primary" href="lead.html">Оставить заявку</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer">
+    <noscript>
+      <footer class="site-footer">
+        <div class="container site-footer__inner">
+          <span class="site-footer__copy">© Agents Lab · agents-lab.ru</span>
+          <a class="site-nav__link" href="/policy.html">Политика</a>
+        </div>
+      </footer>
+    </noscript>
+  </div>
+
+  <script src="js/layout.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/pd_redact.js"></script>
+  <script src="js/widget.js"></script>
+  <script src="js/estimate.js"></script>
+</body>
+</html>

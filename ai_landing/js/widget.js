@@ -1,10 +1,11 @@
 /**
- * Site chat widget (S1): builds its own markup on every page, shows the PD note,
- * redacts before send (PdRedact), talks to POST /chat with a server-side session,
- * renders replies as text (anchors only for [text](/path) and [text](http(s)://…)),
- * hands KB misses over to /lead.html. The widget never collects contacts.
- * Config: js/config.js (window.AgentsLabConfig). Texts: content/site/widget.md (hand-synced);
- * contacts: content/site/contacts.md. No secrets, no third-party scripts.
+ * Site chat widget (S1): builds its own markup on every page, shows a policy
+ * link for PD handling, redacts before send (PdRedact), talks to POST /chat
+ * with a server-side session, renders replies as text (anchors only for
+ * [text](/path) and [text](http(s)://…)), hands KB misses over to /lead.html.
+ * «Оценить ТЗ» opens /estimate.html. The widget never collects contacts.
+ * Config: js/config.js (window.AgentsLabConfig). Texts: content/site/widget.md (hand-synced).
+ * No secrets, no third-party scripts.
  */
 (function () {
   "use strict";
@@ -19,9 +20,8 @@
   var HISTORY_MAX = 40;
 
   var LEAD_PATH = "/lead.html";
-  var POLICY_PATH = "/policy.html";
-  var TELEGRAM_URL = "https://t.me/v_pyatnitsky";
-  var EMAIL_URL = "mailto:vpyatnitsky@yandex.ru";
+  var POLICY_PATH = "/policy.html#chat";
+  var ESTIMATE_PATH = "/estimate.html";
 
   // Source: content/site/widget.md — keep in sync by hand.
   var TEXTS = {
@@ -30,33 +30,23 @@
     greeting:
       "Здравствуйте! Отвечу на вопросы о кейсах, сроках, стоимости и заказе разработки " +
       "ИИ-помощника. Демо за вечер: набросаем рабочий сценарий помощника под ваш сайт.",
-    warning:
-      "Сообщения маскируются автоматически: телефоны, email и Telegram заменяются метками. " +
-      "Имена и адреса маскировка может не распознать — пожалуйста, не вводите в чат " +
-      "персональные данные. Контакты — только через «Оставить заявку».",
     policyLink: "Как мы обрабатываем данные",
     redacted: "Персональные данные в сообщении заменены на метки перед отправкой.",
-    placeholder: "Вопрос без персональных данных",
+    placeholder: "пожалуйста не вводите сюда персональные данные - для этого есть заявки",
     send: "Отправить",
     toggle: "Чат",
     typing: "Печатаю…",
     estimate: "Оценить ТЗ",
     lead: "Оставить заявку",
-    telegram: "Telegram",
-    email: "Email",
     feedback: "Отправить вопрос владельцу",
-    estimateHint: "Опишите задачу через кнопку „Оценить ТЗ“",
-    estimateBusy: "Готовлю оценку…",
-    estimateUnavailable:
-      "Сейчас оценка недоступна. Опишите задачу в форме заявки — обсудим сроки и бюджет.",
+    estimateHint: "Опишите задачу на странице «Оценить ТЗ».",
     chatLeft: "Осталось сообщений на сегодня: ",
     errEmpty: "Напишите вопрос — пустое сообщение не отправляется.",
     errTooLong: "Сообщение длиннее {max} символов — сократите его, пожалуйста.",
     errLimit:
       "Лимит сообщений на сегодня исчерпан. Задайте вопрос через форму заявки — отвечу лично.",
     errUnavailable:
-      "Сейчас не получается ответить. Попробуйте позже или оставьте заявку — отвечу лично. " +
-      "Можно написать напрямую в Telegram или на email."
+      "Сейчас не получается ответить. Попробуйте позже или оставьте заявку — отвечу лично."
   };
 
   // [text](/path) or [text](http(s)://…); everything else stays plain text.
@@ -156,21 +146,23 @@
     hint.setAttribute("role", "status");
     hint.hidden = true;
 
-    var warning = make("p", "widget__warning", TEXTS.warning + " ");
+    var warning = make("p", "widget__warning");
     warning.appendChild(makeLink("widget__link", POLICY_PATH, TEXTS.policyLink, false));
 
     var form = make("form", "widget__form");
     form.id = "widget-form";
-    var input = make("input", "widget__input ym-disable-keys");
+    var input = make("textarea", "widget__input ym-disable-keys");
     input.id = "widget-input";
-    input.type = "text";
     input.name = "message";
+    input.rows = 5;
     input.autocomplete = "off";
     input.maxLength = MAX_CHARS;
     input.placeholder = TEXTS.placeholder;
     input.setAttribute("aria-label", TEXTS.placeholder);
-    var send = make("button", "btn btn--primary widget__send", TEXTS.send);
+    var send = make("button", "btn btn--primary widget__send", "→");
     send.type = "submit";
+    send.setAttribute("aria-label", TEXTS.send);
+    send.title = TEXTS.send;
     form.appendChild(input);
     form.appendChild(send);
 
@@ -178,12 +170,9 @@
     left.hidden = true;
 
     var actions = make("div", "widget__contacts");
-    var estimate = make("button", "btn btn--ghost widget__estimate", TEXTS.estimate);
-    estimate.type = "button";
+    var estimate = makeLink("btn btn--ghost widget__estimate", ESTIMATE_PATH, TEXTS.estimate, false);
     actions.appendChild(estimate);
     actions.appendChild(makeLink("btn btn--primary", LEAD_PATH, TEXTS.lead, false));
-    actions.appendChild(makeLink("btn btn--ghost", TELEGRAM_URL, TEXTS.telegram, true));
-    actions.appendChild(makeLink("btn btn--ghost", EMAIL_URL, TEXTS.email, false));
 
     panel.appendChild(header);
     panel.appendChild(messages);
@@ -274,7 +263,6 @@
       busy = value;
       ui.input.disabled = value;
       ui.send.disabled = value;
-      ui.estimate.disabled = value;
     }
 
     function addLeadCta(path, label) {
@@ -285,69 +273,9 @@
       addBlock(row);
     }
 
-    function requestEstimate() {
-      if (busy) return;
-      setBusy(true);
-      var typing = make("div", "widget__msg widget__msg--bot widget__typing", TEXTS.estimateBusy);
-      addBlock(typing);
-
-      function finish(ok, data) {
-        if (typing.parentNode) typing.parentNode.removeChild(typing);
-        if (ok && data && typeof data.message === "string" && data.message) {
-          addMessage("bot", data.message);
-          remember("bot", data.message);
-          var cta = data.cta;
-          if (cta && typeof cta.path === "string" && cta.path.charAt(0) === "/") {
-            addLeadCta(cta.path, typeof cta.label === "string" ? cta.label : TEXTS.lead);
-          }
-        } else {
-          addMessage("bot", TEXTS.estimateUnavailable);
-          remember("bot", TEXTS.estimateUnavailable);
-          addLeadCta(LEAD_PATH, TEXTS.lead);
-        }
-        setBusy(false);
-      }
-
-      if (!window.fetch || !API_BASE) {
-        finish(false, null);
-        return;
-      }
-      var payload = { mode: "mock" };
-      var sid = readSession();
-      if (sid) payload.session_id = sid;
-
-      fetch(API_BASE + "/estimate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      })
-        .then(function (resp) {
-          return resp.json().then(
-            function (data) {
-              return { ok: resp.ok, data: data };
-            },
-            function () {
-              return { ok: false, data: null };
-            }
-          );
-        })
-        .then(
-          function (res) {
-            finish(res.ok, res.data);
-          },
-          function () {
-            finish(false, null);
-          }
-        );
-    }
-
-    function addCta(withContacts) {
+    function addCta() {
       var row = make("div", "widget__cta");
       row.appendChild(makeLink("btn btn--primary", LEAD_PATH, TEXTS.lead, false));
-      if (withContacts) {
-        row.appendChild(makeLink("btn btn--ghost", TELEGRAM_URL, TEXTS.telegram, true));
-        row.appendChild(makeLink("btn btn--ghost", EMAIL_URL, TEXTS.email, false));
-      }
       addBlock(row);
     }
 
@@ -391,10 +319,10 @@
         showHint(TEXTS.errTooLong.replace("{max}", String(MAX_CHARS)));
       } else if (code === "limit_chat") {
         addMessage("bot", TEXTS.errLimit);
-        addCta(false);
+        addCta();
       } else {
         addMessage("bot", TEXTS.errUnavailable);
-        addCta(true);
+        addCta();
       }
     }
 
@@ -457,8 +385,12 @@
       }
     });
 
-    ui.estimate.addEventListener("click", function () {
-      requestEstimate();
+    ui.input.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.shiftKey) {
+        ev.preventDefault();
+        if (typeof ui.form.requestSubmit === "function") ui.form.requestSubmit();
+        else ui.form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
     });
 
     ui.form.addEventListener("submit", function (ev) {

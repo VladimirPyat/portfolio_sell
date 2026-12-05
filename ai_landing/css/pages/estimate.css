@@ -1,0 +1,11 @@
+/* Estimate page */
+
+.estimate-demo {
+  margin: 0 0 var(--space-4);
+  color: var(--color-ink-muted);
+}
+
+.estimate-demo a {
+  color: var(--color-accent);
+  font-weight: 600;
+}

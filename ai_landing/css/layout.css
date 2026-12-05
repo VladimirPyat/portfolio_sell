@@ -50,13 +50,18 @@
   font-size: 0.95rem;
 }
 
-.site-nav__link:hover {
+.site-nav__link:hover,
+.site-nav__link[aria-current="page"] {
   color: var(--color-accent);
+}
+
+.site-nav__link[aria-current="page"] {
+  font-weight: 600;
 }
 
 .site-footer {
   border-top: 1px solid var(--color-line);
-  padding: var(--space-4) 0;
+  padding: var(--space-4) 0 5.5rem;
   margin-top: var(--space-6);
   color: var(--color-ink-muted);
   font-size: 0.9rem;
@@ -68,6 +73,13 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.site-footer__contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  width: 100%;
 }
 
 .section {

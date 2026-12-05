@@ -88,9 +88,12 @@ Served by a **separate** process (`scripts/mock_estimate/`, default port 8081). 
 | `unsupported_mode` | 400 | missing / not `"mock"` |
 | `invalid` | 400 | malformed JSON / wrong types |
 | `too_long` | 413 | `tz_text` over cap |
-| `internal` | 500 | unexpected |
+| `limit` | 429 | daily estimate cap for this client (default 1; `MOCK_ESTIMATE_LIMIT_PER_DAY`, `0` = unlimited) |
+| `error` | 500 | unexpected / forced mock failure; optional `message` with the exception text |
 
-CORS: same policy as chat for browser calls (allow `Origin` = prod `site_origin`). Mock does **not** apply chat IP daily limits in S3a.
+Error JSON is `{error, message?}`. No stack traces. Client IP is hashed in memory only and never logged.
+
+CORS: same policy as chat for browser calls (allow `Origin` = prod `site_origin`).
 
 ### Disable
 Stop the mock process / compose service. Chat remains up; `/estimate*` may 502 via Caddy — acceptable for ops.

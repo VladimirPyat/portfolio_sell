@@ -24,7 +24,8 @@ HONEYPOT_FIELD = "website"
 FORM_TS_FIELD = "form_ts"
 MASK_CLASS = "ym-disable-keys"
 SITE_HEADER = re.compile(r"""<header\b[^>]*class=["'][^"']*\bsite-header\b.*?</header>""", re.S)
-HEADER_LEAD_LINK = re.compile(r"""href\s*=\s*["'](?:\.\./)*lead\.html["']""", re.I)
+HEADER_LEAD_LINK = re.compile(r"""href\s*=\s*["'](?:/(?:\.\./)*)?lead\.html["']""", re.I)
+PARTIALS_DIR = "partials"
 
 # deploy/sweb scan: never open env files (except the template) or the runtime state dir.
 SWEB_SKIP_DIRS = {"state", "__pycache__"}
@@ -79,6 +80,7 @@ POLICY_CHAT_HEADING = re.compile(r"<h2\b[^>]*>\s*Чат-помощник\s*</h2>
 # D-029: never promise that PD cannot reach the language model.
 OVERCLAIM_PHRASES = ("не передаются в языковую модель", "гарантированно не попадают")
 CONFIG_API_BASE = re.compile(r"""apiBase\s*:\s*["']([^"']*)["']""")
+CONFIG_ESTIMATE_BASE = re.compile(r"""estimateBase\s*:\s*["']([^"']*)["']""")
 CONFIG_KEY_LIKE = [
     (re.compile(r"(?i)api[_-]?key|secret|token|password|bearer"), "key-like name"),
     (re.compile(r"[A-Za-z0-9_\-]{32,}"), "long opaque string"),
@@ -199,6 +201,9 @@ def _check_config_js(path: Path) -> list[str]:
         errors.append(f"{rel}: apiBase missing")
     elif not re.fullmatch(r"https?://[^\s/]+(/\S*)?", found.group(1)):
         errors.append(f"{rel}: apiBase must be an http(s):// URL")
+    estimate = CONFIG_ESTIMATE_BASE.search(text)
+    if estimate is not None and not re.fullmatch(r"https?://[^\s/]+(/\S*)?", estimate.group(1)):
+        errors.append(f"{rel}: estimateBase must be an http(s):// URL")
     for pattern, label in CONFIG_KEY_LIKE:
         if pattern.search(text):
             errors.append(f"{rel}: possible secret ({label})")
@@ -235,18 +240,32 @@ def _check_lead_js_no_form_sent(path: Path) -> list[str]:
 
 
 def _check_widget_estimate(path: Path) -> list[str]:
-    """Widget posts to /estimate with mode mock (string presence)."""
+    """Widget opens the estimate page; the page posts /estimate with mode mock."""
+    rel = path.relative_to(REPO)
+    text = path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    if "/estimate.html" not in text:
+        errors.append(f"{rel}: estimate page link missing (/estimate.html)")
+    return errors
+
+
+def _check_estimate_js(path: Path) -> list[str]:
+    """Estimate page posts to /estimate with mode mock and renders text only."""
     rel = path.relative_to(REPO)
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
     if "/estimate" not in text:
         errors.append(f"{rel}: estimate call missing (/estimate)")
-    if 'mode: "mock"' not in text and 'mode:"mock"' not in text:
-        # payload uses { mode: "mock" } object literal
-        if "mode" not in text or "mock" not in text:
-            errors.append(f"{rel}: estimate mode mock missing")
-        elif not re.search(r"""mode\s*:\s*["']mock["']""", text):
-            errors.append(f"{rel}: estimate mode mock missing")
+    if not re.search(r"""mode\s*:\s*["']mock["']""", text):
+        errors.append(f"{rel}: estimate mode mock missing")
+    if "innerHTML" in text:
+        errors.append(f"{rel}: innerHTML is forbidden")
+    if "textContent" not in text:
+        errors.append(f"{rel}: result must be rendered with textContent")
+    estimate_page = path.parent.parent / "estimate.html"
+    page_text = estimate_page.read_text(encoding="utf-8") if estimate_page.is_file() else ""
+    if MASK_CLASS not in page_text:
+        errors.append(f"{rel}: estimate form lacks Metrica mask class")
     return errors
 
 
@@ -307,6 +326,11 @@ def check() -> int:
         LANDING / "js" / "config.js",
         LANDING / "js" / "pd_redact.js",
         LANDING / "js" / "widget.js",
+        LANDING / "js" / "layout.js",
+        LANDING / "js" / "estimate.js",
+        LANDING / "partials" / "header.html",
+        LANDING / "partials" / "footer.html",
+        LANDING / "estimate.html",
         LANDING / POLICY_PAGE,
         LANDING / LEAD_PAGE,
         LANDING / "thanks.html",
@@ -316,11 +340,27 @@ def check() -> int:
         if not path.is_file():
             errors.append(f"missing required file: {path.relative_to(REPO)}")
 
+    header_partial = LANDING / "partials" / "header.html"
+    if header_partial.is_file():
+        header_text = header_partial.read_text(encoding="utf-8")
+        header = SITE_HEADER.search(header_text)
+        if header is None or not HEADER_LEAD_LINK.search(header.group(0)):
+            errors.append(
+                "ai_landing/partials/header.html: header lacks «Оставить заявку» → lead.html"
+            )
+        if "estimate.html" not in header_text:
+            errors.append("ai_landing/partials/header.html: missing «Оценить ТЗ» link")
+
     for page in sorted(LANDING.rglob("*.html")):
+        rel_parts = page.relative_to(LANDING).parts
+        if rel_parts and rel_parts[0] == PARTIALS_DIR:
+            continue
         text = page.read_text(encoding="utf-8", errors="replace")
-        header = SITE_HEADER.search(text)
-        if header and not HEADER_LEAD_LINK.search(header.group(0)):
-            errors.append(f"{page.relative_to(REPO)}: header lacks «Оставить заявку» → lead.html")
+        if 'id="site-header"' not in text or 'id="site-footer"' not in text:
+            errors.append(f"{page.relative_to(REPO)}: missing shared header/footer slots")
+        layout_src = "../" * (len(rel_parts) - 1) + "js/layout.js"
+        if f'src="{layout_src}"' not in text and f"src='{layout_src}'" not in text:
+            errors.append(f"{page.relative_to(REPO)}: missing <script src=\"{layout_src}\">")
         errors.extend(_check_widget_scripts(page, text))
     if (LANDING / LEAD_PAGE).is_file():
         errors.extend(_check_lead_form(LANDING / LEAD_PAGE))
@@ -364,6 +404,9 @@ def check() -> int:
     if widget.is_file():
         errors.extend(_check_widget_js(widget))
         errors.extend(_check_widget_estimate(widget))
+    estimate_js = LANDING / "js" / "estimate.js"
+    if estimate_js.is_file():
+        errors.extend(_check_estimate_js(estimate_js))
     if config_js.is_file():
         errors.extend(_check_config_js(config_js))
     if lead_js.is_file():

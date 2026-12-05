@@ -37,7 +37,7 @@ ai_landing/
     layout.css       # оболочка страницы
     components.css   # кнопки, карточки, виджет, форма заявки
     pages/           # home, case, faq, about, lead
-  js/                # config (адрес API) + pd_redact + widget (чат + POST /estimate mock) + lead_form
+  js/                # config + pd_redact + layout (общий header/footer) + widget + estimate + lead_form
   cases/             # HTML-витрина кейсов
   lead.html          # форма заявки; thanks.html — «Спасибо»
 deploy/sweb/         # RU-хостинг (sweb): обработчик формы, только stdlib
@@ -109,7 +109,9 @@ agent_docs/          # планы и инструкции агентов
 
 **Страницы.** Браузер открывает статику на RU-хостинге.
 
-**Виджет.** Есть на **каждой** странице: перед `</body>` подключены `js/config.js` → `js/pd_redact.js` → `js/widget.js` (на `lead.html` ещё `lead_form.js`). Разметки виджета в HTML нет — `widget.js` строит её сам (`div.widget#site-widget`, классы в `components.css`). Состав: заголовок, сообщения, заметка о маскировке ПД со ссылкой на `/policy.html` прямо над полем ввода (D-029), поле ввода (класс `ym-disable-keys` — Метрика его не записывает), кнопки «Оценить ТЗ», «Оставить заявку», Telegram, Email. Адрес API и лимит длины — `js/config.js` (для хостинга адрес подставляет `build_sweb_bundle.sh --api-base`). Ответ бота выводится только как текст; ссылками становятся лишь `[текст](/путь)` (та же вкладка) и `[текст](https://…)` (новая вкладка). Тексты виджета — `content/site/widget.md` (переносятся в JS вручную).
+**Шапка и подвал.** На статическом хостинге нет шаблонизатора: каждая страница держит пустые слоты `#site-header` / `#site-footer` и `js/layout.js`, который подгружает `/partials/header.html` и `/partials/footer.html`. Меню одно на все страницы, в том числе пункт «Оценить ТЗ».
+
+**Виджет.** Есть на **каждой** странице: перед `</body>` подключены `js/layout.js`, затем `js/config.js` → `js/pd_redact.js` → `js/widget.js` (на `lead.html` ещё `lead_form.js`, на `estimate.html` — `estimate.js`). Разметки виджета в HTML нет — `widget.js` строит её сам (`div.widget#site-widget`, классы в `components.css`). Состав: заголовок, сообщения, ссылка «Как мы обрабатываем данные» на `/policy.html#chat` над полем ввода (полный текст про маскировку — в политике, D-029), поле ввода (класс `ym-disable-keys` — Метрика его не записывает), кнопки «Оценить ТЗ» и «Оставить заявку». Контакты Telegram/Email в виджете не дублируются. Адрес API и лимит длины — `js/config.js` (для хостинга адрес подставляет `build_sweb_bundle.sh --api-base`). Ответ бота выводится только как текст; ссылками становятся лишь `[текст](/путь)` (та же вкладка) и `[текст](https://…)` (новая вкладка). Тексты виджета — `content/site/widget.md` (переносятся в JS вручную).
 
 `sessionStorage` вкладки:
 
@@ -119,7 +121,7 @@ agent_docs/          # планы и инструкции агентов
 | `ps_widget_history_v1` | последние 40 реплик для показа на других страницах (уже замаскированные) |
 | `ps_chat_miss_v1` | `{miss_id, session_id, question}` — вопрос без ответа, ожидающий отправки через форму |
 
-Кнопка «Оценить ТЗ» → `POST {apiBase}/estimate` с `{mode:"mock", session_id?}` (в проде тот же хост, Caddy → mock :8081). Ответ 200 — текст `message` + CTA на заявку; ошибка — дружелюбная фраза + CTA. Лимит чата не списывается. Локально без path-split виджет бьёт в `:8080` и получит ошибку оценки — для локального smoke используйте curl на `:8081` или временный Caddy (см. [quickstart.md](quickstart.md)).
+«Оценить ТЗ» (меню и чат) открывает `/estimate.html`. Форма маскирует текст и шлёт `POST {apiBase}/estimate` с `{mode:"mock", tz_text, session_id?}` (в проде Caddy → mock :8081). Mock игнорирует содержание ТЗ и возвращает шаблонное `message`. Полный демо-оценщик: `http://193.228.139.99:8888/`. Ошибка — дружелюбная фраза. Локально без path-split запрос уходит на тот же `apiBase`, что и чат, и без маршрута `/estimate` покажет ошибку — для smoke используйте curl на `:8081` или временный Caddy (см. [quickstart.md](quickstart.md)).
 
 **Чат (EU, процесс chat).** Виджет маскирует ПД и шлёт `POST /chat {message, session_id?}` — только новое сообщение, историю держит сервер:
 

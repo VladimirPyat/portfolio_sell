@@ -12,24 +12,22 @@
   <link rel="stylesheet" href="css/pages/faq.css">
 </head>
 <body class="page">
-  <header class="site-header">
-    <div class="container site-header__inner">
-      <a class="brand" href="index.html">Agents <span class="brand__mark">Lab</span></a>
-      <nav class="site-nav" aria-label="Основная">
-        <a class="site-nav__link" href="cases/index.html">Кейсы</a>
-        <a class="site-nav__link" href="about.html">Обо мне</a>
-        <a class="site-nav__link" href="faq.html">FAQ</a>
-        <a class="site-nav__link" href="index.html#contacts">Контакты</a>
-      </nav>
-      <a class="btn btn--primary site-header__cta" href="lead.html">Оставить заявку</a>
-    </div>
-  </header>
+  <div id="site-header">
+    <noscript>
+      <header class="site-header">
+        <div class="container site-header__inner">
+          <a class="brand" href="/index.html">Agents Lab</a>
+          <a class="btn btn--primary site-header__cta" href="/lead.html">Оставить заявку</a>
+        </div>
+      </header>
+    </noscript>
+  </div>
 
   <main class="page__main">
     <section class="section">
       <div class="container">
         <h1 class="page-title">Частые вопросы</h1>
-        <p class="page-lead">Черновик — финальные формулировки согласуем с владельцем (HITL).</p>
+        <p class="page-lead">Коротко о стоимости, ответах помощника и оформлении работы.</p>
 
         <article class="faq-item">
           <h2 class="faq-item__q">Сколько стоит внедрение?</h2>
@@ -53,20 +51,25 @@
           <h2 class="faq-item__q">Как оформляете работу с юрлицами?</h2>
           <p class="faq-item__a">
             Работаю как самозанятый и выдаю чеки юридическим лицам. Подробнее — на странице
-            <a href="about.html">Обо мне</a> и в <a href="policy.html">политике</a> (черновик).
+            <a href="about.html">Обо мне</a> и в <a href="policy.html">политике</a>.
           </p>
         </article>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container site-footer__inner">
-      <span class="site-footer__copy">© Agents Lab · agents-lab.ru</span>
-      <a class="site-nav__link" href="policy.html">Политика</a>
-    </div>
-  </footer>
+  <div id="site-footer">
+    <noscript>
+      <footer class="site-footer">
+        <div class="container site-footer__inner">
+          <span class="site-footer__copy">© Agents Lab · agents-lab.ru</span>
+          <a class="site-nav__link" href="/policy.html">Политика</a>
+        </div>
+      </footer>
+    </noscript>
+  </div>
 
+  <script src="js/layout.js"></script>
   <script src="js/config.js"></script>
   <script src="js/pd_redact.js"></script>
   <script src="js/widget.js"></script>
