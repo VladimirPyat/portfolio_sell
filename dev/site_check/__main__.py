@@ -327,11 +327,13 @@ def check() -> int:
         LANDING / "js" / "pd_redact.js",
         LANDING / "js" / "widget.js",
         LANDING / "js" / "layout.js",
+        LANDING / "js" / "metrika.js",
         LANDING / "js" / "estimate.js",
         LANDING / "partials" / "header.html",
         LANDING / "partials" / "footer.html",
         LANDING / "estimate.html",
         LANDING / POLICY_PAGE,
+        LANDING / "yandex_cd806f8af45ddc4f.html",
         LANDING / LEAD_PAGE,
         LANDING / "thanks.html",
         LANDING / "js" / "lead_form.js",
@@ -355,6 +357,11 @@ def check() -> int:
         rel_parts = page.relative_to(LANDING).parts
         if rel_parts and rel_parts[0] == PARTIALS_DIR:
             continue
+        if page.name.startswith("yandex_") and page.suffix == ".html":
+            text = page.read_text(encoding="utf-8", errors="replace")
+            if "Verification:" not in text:
+                errors.append(f"{page.relative_to(REPO)}: Webmaster verification text missing")
+            continue
         text = page.read_text(encoding="utf-8", errors="replace")
         if 'id="site-header"' not in text or 'id="site-footer"' not in text:
             errors.append(f"{page.relative_to(REPO)}: missing shared header/footer slots")
@@ -362,11 +369,22 @@ def check() -> int:
         if f'src="{layout_src}"' not in text and f"src='{layout_src}'" not in text:
             errors.append(f"{page.relative_to(REPO)}: missing <script src=\"{layout_src}\">")
         errors.extend(_check_widget_scripts(page, text))
+        metrika_src = "../" * (len(rel_parts) - 1) + "js/metrika.js"
+        if f'src="{metrika_src}"' not in text and f"src='{metrika_src}'" not in text:
+            errors.append(f"{page.relative_to(REPO)}: missing <script src=\"{metrika_src}\">")
+        if "114902559" not in text:
+            errors.append(f"{page.relative_to(REPO)}: Metrica noscript counter missing")
+        if 'rel="canonical"' not in text and "rel='canonical'" not in text:
+            errors.append(f"{page.relative_to(REPO)}: canonical missing")
+        if 'name="description"' not in text and page.name != "thanks.html":
+            errors.append(f"{page.relative_to(REPO)}: meta description missing")
     if (LANDING / LEAD_PAGE).is_file():
         errors.extend(_check_lead_form(LANDING / LEAD_PAGE))
     policy = LANDING / POLICY_PAGE
     if policy.is_file() and not POLICY_CHAT_HEADING.search(policy.read_text(encoding="utf-8")):
         errors.append(f"{policy.relative_to(REPO)}: «Чат-помощник» section heading missing (D-029)")
+    if policy.is_file() and "Яндекс Метрика" not in policy.read_text(encoding="utf-8"):
+        errors.append(f"{policy.relative_to(REPO)}: Metrica disclosure missing (D-029)")
     errors.extend(_check_overclaim())
     errors.extend(_check_sweb_secrets())
 
@@ -407,6 +425,15 @@ def check() -> int:
     estimate_js = LANDING / "js" / "estimate.js"
     if estimate_js.is_file():
         errors.extend(_check_estimate_js(estimate_js))
+    metrika_js = LANDING / "js" / "metrika.js"
+    if metrika_js.is_file():
+        mt = metrika_js.read_text(encoding="utf-8")
+        if "114902559" not in mt:
+            errors.append("ai_landing/js/metrika.js: counter id missing")
+        if "webvisor: false" not in mt:
+            errors.append("ai_landing/js/metrika.js: webvisor must stay off until the owner enables it")
+        if "mc.yandex.ru/metrika/tag.js" not in mt:
+            errors.append("ai_landing/js/metrika.js: official tag host missing")
     if config_js.is_file():
         errors.extend(_check_config_js(config_js))
     if lead_js.is_file():

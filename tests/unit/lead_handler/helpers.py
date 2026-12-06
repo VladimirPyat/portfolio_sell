@@ -23,7 +23,7 @@ REAL_CONFIG = REPO / "deploy" / "sweb" / "lead_config.json"
 FIXTURES = REPO / "tests" / "fixtures"
 
 DEV_ORIGIN = "http://127.0.0.1:5500"
-PROD_ORIGIN = "https://agents-lab.ru.swtest.ru"
+PROD_ORIGIN = "https://agents-lab.ru"
 CLIENT_IP = "203.0.113.77"
 START = datetime(2026, 10, 31, 12, 0, tzinfo=UTC)
 

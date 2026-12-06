@@ -33,7 +33,7 @@
     "spool_max_files": 100,
     "flush_batch": 5,
     "allowed_origins": [],
-    "site_origin": "https://agents-lab.ru.swtest.ru",
+    "site_origin": "https://agents-lab.ru",
     "require_https": true,
     "name_max": 80,
     "message_max": 1000,

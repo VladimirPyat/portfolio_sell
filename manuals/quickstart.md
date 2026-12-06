@@ -214,7 +214,7 @@ scripts/estimator/live_batch.sh eval-run
 
 1. Соберите архив (для боя с чатом — обязателен `--api-base`):
    ```bash
-   scripts/deploy/build_sweb_bundle.sh --noindex --api-base https://api.agents-lab.ru
+   scripts/deploy/build_sweb_bundle.sh --api-base https://api.agents-lab.ru
    # → data/tmp/sweb_bundle.zip
    ```
 2. **Загрузите сайт.** Положите `data/tmp/sweb_bundle.zip` в папку `agents-lab_ru/` (не в `public_html`) и распакуйте его там с заменой файлов. Проверьте, что `lead_app/` лежит рядом с `public_html/`, затем удалите архив с хостинга.
@@ -225,11 +225,9 @@ scripts/estimator/live_batch.sh eval-run
    LEAD_SMTP_USER=vladimirpyatnitskij@yandex.ru
    LEAD_SMTP_PASSWORD=<пароль приложения>
    LEAD_MAIL_TO=vpyatnitsky@yandex.ru
-   LEAD_SITE_ORIGIN=http://agents-lab.ru.swtest.ru
-   LEAD_REQUIRE_HTTPS=false
    ```
-   Последние две строки временные — пока нет HTTPS. `APP_ENV=prod` обязателен: с `dev` форма на хостинге отвечает «Форму не удалось отправить с этой страницы».
-5. **Проверьте форму.** Откройте `http://agents-lab.ru.swtest.ru/lead.html`, введите свой телефон, отметьте согласие и отправьте. Должно открыться «спасибо», а на почту прийти письмо «Заявка #… с сайта».
+   `APP_ENV=prod` обязателен: с `dev` форма на хостинге отвечает «Форму не удалось отправить с этой страницы». Не оставляйте старые строки `LEAD_SITE_ORIGIN` с технического домена и `LEAD_REQUIRE_HTTPS=false`: боевая форма принимает заявки только с `https://agents-lab.ru`.
+5. **Проверьте форму.** Откройте `https://agents-lab.ru/lead.html`, введите свой телефон, отметьте согласие и отправьте. Должно открыться «спасибо», а на почту прийти письмо «Заявка #… с сайта». `https://www.agents-lab.ru/lead.html` должен перенаправить на этот же адрес.
 
 ## Live LLM
 

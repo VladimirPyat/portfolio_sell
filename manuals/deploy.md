@@ -18,7 +18,7 @@ Git на хостинге нет — всё загружается архиво�
 ```
 /home/s/scaredmai2/agents-lab_ru/        ← папка сайта (домены agents-lab.ru, agents-lab.ru.swtest.ru)
 ├── public_html/                         ← видно из интернета
-│   ├── index.html, lead.html, thanks.html, about.html, faq.html, policy.html, consent.html
+│   ├── index.html, lead.html, estimate.html, thanks.html, about.html, faq.html, policy.html, consent.html
 │   ├── cases/  css/  js/  assets/  robots.txt  sitemap.xml
 │   ├── lead.cgi                         ← вход обработчика формы (права 755)
 │   └── .htaccess                        ← /lead → lead.cgi, запрет служебных файлов
@@ -48,7 +48,7 @@ Git на хостинге нет — всё загружается архиво�
 Форма в боевом режиме принимает заявки **только по HTTPS**.
 
 1. Панель sweb → раздел «SSL-сертификаты» (или «Домены» → SSL).
-2. Выберите бесплатный сертификат **Let's Encrypt** для `agents-lab.ru.swtest.ru` (позже — и для `agents-lab.ru`, когда домен будет направлен на хостинг).
+2. Выберите бесплатный сертификат **Let's Encrypt**. На пробе — для `agents-lab.ru.swtest.ru`. На боевом домене сертификат должен покрывать **оба** адреса, с которых открывают сайт: `agents-lab.ru` и `www.agents-lab.ru`.
 3. Если панель требует **реквизиты владельца** (ФИО, паспортные данные и т.п. в профиле аккаунта) — заполните их в профиле и вернитесь к выпуску сертификата. Без реквизитов бесплатный сертификат на бесплатном тарифе может быть недоступен.
 4. Если есть опция «Перенаправлять HTTP на HTTPS» — включите.
 5. Проверка: `https://agents-lab.ru.swtest.ru/` открывается без предупреждения браузера.
@@ -97,13 +97,14 @@ Git на хостинге нет — всё загружается архиво�
 
 ### Шаг 3. Собрать боевой архив
 
-1. Проверьте домен формы. В `deploy/sweb/lead_config.json`, профиль `prod`, ключ `site_origin` = адрес, с которого посетители открывают сайт, **без** слэша на конце. Сейчас: `https://agents-lab.ru.swtest.ru`. Форма принимает заявки только с этого адреса.
-2. Соберите архив (путь Python — из пробы; если он `/usr/bin/python3.11`, флаг можно не указывать):
+1. Проверьте домен формы. В `deploy/sweb/lead_config.json`, профиль `prod`, ключ `site_origin` = `https://agents-lab.ru` (без слэша на конце). Обработчик в `prod` принимает заявку только с этого адреса. `www.agents-lab.ru` перенаправляется на него в `public_html/.htaccess`. Если в `lead_app/.env` на хостинге осталась старая строка `LEAD_SITE_ORIGIN=…swtest…` или `LEAD_REQUIRE_HTTPS=false`, удалите или поправьте её: env перекрывает `lead_config.json`. Чат и оценка на EU пускают оба origin (www и apex) — это отдельная настройка, см. раздел EU.
+2. Соберите архив (путь Python — из пробы; если он `/usr/bin/python3.11`, флаг можно не указывать). Для боевой выкладки сразу передайте адрес API:
    ```bash
-   scripts/deploy/build_sweb_bundle.sh --noindex --python /usr/bin/python3.11
+   scripts/deploy/build_sweb_bundle.sh --python /usr/bin/python3.11 \
+     --api-base https://api.agents-lab.ru
    ```
-   - `--noindex` — пока сайт на техническом домене и тексты политики черновые: `robots.txt` запрещает индексацию, плюс заголовок `X-Robots-Tag: noindex`.
-   - `--api-base https://api.agents-lab.ru` — **обязателен** для боевой выкладки: скрипт записывает адрес в `public_html/js/config.js` архива (файл в репозитории не меняется) и печатает итоговое значение строкой `Chat API`. Без `--noindex` принимается только `https://`. Без флага остаётся адрес из репозитория (`http://127.0.0.1:8080`) — на хостинге чат и оценка не работают. DNS и TLS для `api.agents-lab.ru` — в разделе EU ниже.
+   - Без `--noindex` боевой сайт открыт для поиска: `robots.txt` разрешает обход, заголовка `X-Robots-Tag: noindex` нет. Страница `thanks.html` по-прежнему `noindex`. Флаг `--noindex` оставляйте только для пробы на техническом домене.
+   - `--api-base https://api.agents-lab.ru` — **обязателен** для боевой выкладки: скрипт записывает этот адрес в `public_html/js/config.js` архива и в `apiBase`, и в `estimateBase` (файл в репозитории не меняется) и печатает итог строкой `Chat API`. Без `--noindex` принимается только `https://`. Без флага остаются локальные адреса из репозитория — на хостинге чат и оценка не работают. DNS и TLS для `api.agents-lab.ru` — в разделе EU ниже.
    - В архив **никогда** не попадают `.env` и `state/` — скрипт это проверяет.
 3. Готовый файл: `data/tmp/sweb_bundle.zip` (внутри две папки: `public_html/` и `lead_app/`).
 
@@ -123,7 +124,7 @@ Git на хостинге нет — всё загружается архиво�
 
 - Вариант А (проще): FTP/SFTP-клиент, например FileZilla. Данные для входа — в панели sweb, раздел «FTP» (или «Доступы»). Распакуйте архив у себя (или возьмите готовую папку `data/tmp/sweb_bundle/`) и перетащите папки `public_html` и `lead_app` целиком в `agents-lab_ru/`, соглашаясь на замену. Включите в клиенте показ скрытых файлов, чтобы ушёл `.htaccess`.
 - Вариант Б (только браузер): создайте папки вручную и загрузите файлы по папкам из `data/tmp/sweb_bundle/`:
-  - в `public_html/`: все файлы верхнего уровня (`*.html`, `robots.txt`, `sitemap.xml`, `lead.cgi`, `.htaccess`) и папки `css/` (с вложенной `pages/`), `js/`, `cases/`, `assets/`;
+   - в `public_html/`: все файлы верхнего уровня (`*.html`, включая `yandex_cd806f8af45ddc4f.html`, `robots.txt`, `sitemap.xml`, `lead.cgi`, `.htaccess`) и папки `css/` (с вложенной `pages/`), `js/`, `cases/`, `assets/`;
   - создайте `lead_app/` рядом с `public_html/`, в неё — `lead_config.json`, `env.example.txt`, `.htaccess` и папку `lead_handler/` со всеми `*.py`.
 
 ### Шаг 5. Права доступа
@@ -161,7 +162,7 @@ Git на хостинге нет — всё загружается архиво�
 
 ### Шаг 7. Проверка
 
-1. Откройте `https://agents-lab.ru.swtest.ru/lead.html`, введите свой телефон, отметьте согласие, отправьте.
+1. Откройте `https://agents-lab.ru/lead.html`, введите свой телефон, отметьте согласие, отправьте.
 2. Ожидается: на странице «Спасибо! Заявка принята. Номер заявки: #…», в течение минуты на `vpyatnitsky@yandex.ru` приходит письмо «Заявка #… с сайта» (проверьте и «Спам»).
 3. Пройдите чеклист [manual_testing.md](manual_testing.md) § S0.3 «Хостинг»: служебные пути (`/lead_app/…`, `/.htaccess`, `/.env`) отдают 403/404, без JavaScript форма тоже работает, четвёртая заявка за день с одного адреса упирается в лимит.
 4. Если в тарифе есть SSH: `cd ~/agents-lab_ru/lead_app && /usr/bin/python3.11 -m lead_handler selftest --send` — покажет, какие ключи заданы (только имена), и отправит письмо «Проверка доставки #…» без персональных данных. На бесплатном тарифе SSH обычно нет — тогда достаточно пункта 1.
@@ -186,11 +187,11 @@ cd /home/s/scaredmai2/agents-lab_ru/lead_app && /usr/bin/python3.11 -m lead_hand
 4. Проверьте права `lead.cgi` = 755 (шаг 5). Если использовали `SetEnv` для `lead.env` — верните строку в `.htaccess`.
 5. Распаковка не удаляет старые файлы: если страницу убрали из репозитория, удалите её на хостинге вручную.
 
-**Переход на боевой домен `agents-lab.ru`** (когда домен направлен на sweb и для него выпущен сертификат):
+**Переход на боевой домен** (`agents-lab.ru` / `www.agents-lab.ru`, когда DNS указывает на sweb и выпущен сертификат на оба имени):
 
-1. `site_origin` → `https://agents-lab.ru`: либо в `deploy/sweb/lead_config.json` (профиль `prod`) и пересобрать архив, либо строкой `LEAD_SITE_ORIGIN=https://agents-lab.ru` в `lead_app/.env`. Форма принимает заявки только с одного адреса — открывайте сайт именно с него.
-2. Финальные тексты политики и согласия (сейчас черновики).
-3. Собрать архив **без** `--noindex`.
+1. Форма уже настроена на `https://agents-lab.ru`. `www` перенаправляется туда же. Если на хостинге в `lead_app/.env` остались временные `LEAD_SITE_ORIGIN` / `LEAD_REQUIRE_HTTPS=false` с пробы, уберите их: иначе форма на боевом домене ответит отказом. Чат на EU принимает оба origin.
+2. Тексты политики и согласия финальные. После правки этих страниц пересоберите архив и залейте его снова.
+3. Собрать архив с `--api-base https://api.agents-lab.ru` и без `--noindex`.
 
 ### Где смотреть, что происходит
 
@@ -237,30 +238,65 @@ Caddy path split для `api.agents-lab.ru`:
 
 Агенты **не** создают DNS и **не** ходят по SSH — все шаги ниже выполняет владелец. Файлы в корне репозитория: `Dockerfile`, `compose.yaml`, `Caddyfile` (+ `Caddyfile.local` только для разработки). Чеклист приёмки — [manual_testing.md](manual_testing.md) § S3a.
 
-Секреты — в `.env` на хосте (не в git): `APP_ENV=prod` + ключи LLM / Serper / мессенджера. Имена — в `.env.example` и [configuration_guide.md](configuration_guide.md). Персональные данные заявок на EU **не** попадают.
+Секреты — в `.env` на хосте (не в git): `APP_ENV=prod` + ключ того LLM-провайдера, который сейчас выбран в конфиге задач чата. **Имя переменной ключа** (`api_key_env`) смотрите в `config/llm/providers.yaml` у провайдера из `config/llm/assistant_classify.yaml` и `config/llm/assistant_answer.yaml`. Какой провайдер основной — тоже там, а не в этом руководстве: конфиг можно сменить без правки deploy. Шаблон имён — `.env.example`; пояснения — [configuration_guide.md](configuration_guide.md). Персональные данные заявок на EU **не** попадают.
 
-CORS в `prod` разрешает оба origin лендинга: `https://www.agents-lab.ru` и `https://agents-lab.ru` (`config/app.yaml`).
+CORS в `prod` разрешает оба origin лендинга: `https://www.agents-lab.ru` и `https://agents-lab.ru` (`config/app.yaml`). Форма заявки на RU — отдельно и строже: один `site_origin`.
 
 ### Чеклист владельца (порядок)
 
-#### 1. DNS A-запись
+#### 0. Что должно быть на сервере
+
+Перед DNS/TLS проверьте, что на EU VPS есть:
+
+1. Доступ по SSH под своим пользователем.
+2. **Docker** и **Docker Compose** (`docker compose version`).
+3. Клон этого репозитория (или копия `Dockerfile` / `compose.yaml` / `Caddyfile` / `config/` / `src/` / `scripts/mock_estimate/`).
+4. Исходящий HTTPS с VPS к API выбранного LLM-провайдера (иначе чат не ответит).
+5. Снаружи открыты **80** и **443**. Порты chat **8080** и mock **8081** в compose слушаются только на `127.0.0.1` — с интернета их открывать не нужно.
+6. Caddy на хосте **или** готовность поднять Caddy из compose (режим A ниже). Если Caddy уже есть — режим B.
+
+Локальный `:8082` / CVAT на машине разработчика к VPS не относится.
+
+#### 1. DNS
+
+**API (EU):**
 
 1. В панели DNS зоны **`agents-lab.ru`** создайте запись:
    - **Имя / host:** `api`
    - **Тип:** A
    - **Значение:** `193.228.139.99`
    - TTL: по умолчанию панели (или 300–600 с на время выкладки).
-2. Дождитесь распространения (`dig +short api.agents-lab.ru` → `193.228.139.99`). Без этой записи Caddy не выпустит TLS-сертификат.
+2. Отдельный домен покупать не нужно: `api` — поддомен уже вашего `agents-lab.ru`.
+3. Дождитесь распространения:
+   ```bash
+   dig +short api.agents-lab.ru
+   # ожидается: 193.228.139.99
+   ```
+   Без этой записи Caddy не выпустит TLS-сертификат для `api.agents-lab.ru`.
+
+**Лендинг (RU, sweb)** — отдельно от API:
+
+- `@` и при необходимости `www` зоны `agents-lab.ru` должны указывать на хостинг сайта (как требует панель sweb: A/AAAA или CNAME).
+- Оба имени, `agents-lab.ru` и `www.agents-lab.ru`, должны открываться по HTTPS, если ими пользуются посетители.
+- Не направляйте `api.agents-lab.ru` на sweb: API живёт на EU VPS.
+
+Проверка лендинга:
+
+```bash
+dig +short agents-lab.ru
+dig +short www.agents-lab.ru
+```
 
 #### 2. Подготовка VPS: порты 80/443 и старые демо
 
 Публичный HTTP(S) должен идти **только через Caddy**.
 
 1. На VPS проверьте, кто слушает 80 и 443 (`ss -tlnp | grep -E ':80|:443'` или аналог).
-2. Прайс, который сейчас на **`:80`** (`http://193.228.139.99/`), **перенесите на `:8088`** до того, как Caddy займёт 80/443. Старый КП на **`:8888`** не трогайте.
+2. Прайс, который сейчас на **`:80`** (`http://193.228.139.99/`), **перенесите на `:8088`** до того, как Caddy займёт 80/443. После переноса процесс прайса должен слушать `127.0.0.1:8088` или хотя бы `:8088`. Старый КП на **`:8888`** не трогайте — он остаётся на `http://193.228.139.99:8888/`.
 3. Убедитесь, что после переноса 80/443 свободны для Caddy (кроме уже работающего хостового Caddy, если вливаете в него блоки).
+4. Если на хосте firewall (`ufw` / security group) — разрешите входящие 80 и 443.
 
-На этом VPS Caddy, скорее всего, **уже есть** — тогда используйте **режим B** ниже (только chat+mock в compose, сайт-блок вливаете в хостовый Caddy). Режим A — для «чистого» VPS без своего Caddy.
+На этом VPS Caddy, скорее всего, **уже есть** — тогда используйте **режим B** ниже (только chat+mock в compose, сайт-блоки вливаете в хостовый Caddy). Режим A — для «чистого» VPS без своего Caddy.
 
 #### 3. Env на VPS
 
@@ -268,10 +304,10 @@ CORS в `prod` разрешает оба origin лендинга: `https://www.a
 2. Минимум:
    ```
    APP_ENV=prod
-   QWEN_API_KEY=…
+   <ИМЯ_КЛЮЧА_ИЗ_КОНФИГА>=…
    ```
-   Остальные ключи — по `.env.example`, если нужны.
-3. Права: `chmod 600 .env`. Файл не коммитить и не класть в образ.
+   Имя ключа возьмите из `config/llm/providers.yaml` → `api_key_env` у провайдера, который указан в task YAML чата. Остальные ключи — по `.env.example`, если нужны.
+3. Права: `chmod 600 .env`. Файл не коммитить и не класть в образ. Compose и так выставляет `APP_ENV=prod` для контейнера chat.
 
 `site_origin` / CORS уже в tracked `config/app.yaml` (профиль `prod`): primary `https://www.agents-lab.ru`, allowlist www + apex.
 
@@ -293,6 +329,8 @@ curl -s -X POST http://127.0.0.1:8081/estimate \
   -H 'Content-Type: application/json' \
   -d '{"mode":"mock"}'
 # → JSON с mode=mock и message
+# второй такой же запрос в те же сутки с того же клиента → 429 {"error":"limit"}
+# (лимит mock по умолчанию 1/сутки; см. configuration_guide.md)
 ```
 
 **Отключить только mock** (чат остаётся; публичный `/estimate` может отдать 502):
@@ -334,19 +372,24 @@ docker compose --profile with-caddy up -d --build
    curl -s -X POST https://api.agents-lab.ru/estimate \
      -H 'Content-Type: application/json' -H 'Origin: https://www.agents-lab.ru' \
      -d '{"mode":"mock"}'
+   curl -s -X POST https://api.agents-lab.ru/chat \
+     -H 'Content-Type: application/json' -H 'Origin: https://agents-lab.ru' \
+     -d '{"message":"Сколько стоит помощник для сайта?"}'
    ```
-3. Чат с сайта: после шага 7 виджет на www/apex должен отвечать; при сбое смотрите логи `docker compose logs chat` (только метаданные, без текста пользователя и без IP).
+   Оценка: успешный mock → `mode=mock`; повтор в те же сутки → `limit`. Сбой mock → `error` (часто с `message`).
+3. Чат с сайта: после шага 7 виджет на www и apex должен отвечать; при сбое смотрите логи `docker compose logs chat` (только метаданные, без текста пользователя и без IP). Если в логе `llm_config` — не подхвачен ключ из конфига провайдера.
 
 #### 7. Бандл лендинга с боевым API
 
 После того как `/health` открывается по HTTPS:
 
 ```bash
-scripts/deploy/build_sweb_bundle.sh --noindex --api-base https://api.agents-lab.ru
-# (пока политика черновая — оставляем --noindex; снимите после legal)
+scripts/deploy/build_sweb_bundle.sh --api-base https://api.agents-lab.ru
 ```
 
-Загрузка на sweb — шаги 4–6 раздела RU выше. В `public_html/js/config.js` архива должно быть `apiBase: "https://api.agents-lab.ru"`.
+Загрузка на sweb — шаги 4–6 раздела RU выше. В `public_html/js/config.js` архива должны быть:
+- `apiBase: "https://api.agents-lab.ru"`
+- `estimateBase: "https://api.agents-lab.ru"`
 
 ### Типовые проблемы (EU)
 
@@ -355,9 +398,13 @@ scripts/deploy/build_sweb_bundle.sh --noindex --api-base https://api.agents-lab.
 | Caddy не выдаёт сертификат | DNS A `api` ещё не указывает на `193.228.139.99` или не прописался |
 | `/estimate` → 502, `/health` ок | mock остановлен: `docker compose start mock` |
 | CORS в браузере с сайта | Origin должен быть www или apex; оба в `cors_origins` prod |
+| Чат на VPS: `llm_config` / 500 | В `.env` нет ключа, чьё имя задано в `config/llm/providers.yaml` для текущего провайдера задач чата; либо `.env` не читается (права, не 600) |
+| Форма на сайте: «не удалось отправить с этой страницы» | Origin страницы не совпал с единственным `site_origin` формы; www и apex для формы — не взаимозаменяемы, пока не выбран один канонический адрес |
 | Лимиты чата «сразу исчерпаны» у всех | `ip.trusted_proxies` в `config/app.yaml` (prod) не совпадает с адресом Caddy → уточните CIDR на хосте |
+| `/estimate` → 429 `limit` | Норма при лимите mock (по умолчанию 1/сутки на клиента); для проверки лимита это ожидаемо |
 | Прайс пропал с http://IP/ | Процесс не на :8088 или в Caddy нет блока `http://193.228.139.99` → 8088 |
 | Старый :80 мешает Caddy | Перенесите прайс на :8088, затем reload Caddy |
+| `api.agents-lab.ru` открывает сайт sweb, а не API | A-запись `api` указывает не на `193.228.139.99` |
 
 ## Индекс аналогов
 

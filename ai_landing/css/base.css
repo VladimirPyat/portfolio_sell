@@ -20,6 +20,11 @@ img {
   display: block;
 }
 
+.metrika-noscript {
+  position: absolute;
+  left: -9999px;
+}
+
 a {
   color: inherit;
 }

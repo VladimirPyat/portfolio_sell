@@ -167,7 +167,7 @@
 | `spool_max_files` | 100 | Предел очереди; дальше форма отвечает «временно недоступна» |
 | `flush_batch` | 5 | Сколько заявок из очереди досылать при каждой новой отправке формы |
 | `allowed_origins` | dev: `http://127.0.0.1:5500`, `http://localhost:5500` | Только локально |
-| `site_origin` | prod: `https://agents-lab.ru.swtest.ru` | При переезде на боевой домен |
+| `site_origin` | prod: `https://agents-lab.ru` | Один канонический адрес формы. `www` перенаправляется на него в `.htaccess` |
 | `require_https` | dev `false`, prod `true` | `false` только если хостинг не сообщает скрипту про HTTPS (см. пробу) |
 | `name_max`, `message_max`, `contact_max`, `email_max` | 80, 1000, 64, 254 | Длины полей; держите в согласии с `maxlength` в `lead.html` |
 | `phone_digits_min`, `phone_digits_max` | 10, 15 | Допустимое число цифр телефона |
@@ -230,7 +230,7 @@ uv run --locked python scripts/maintenance/prune_traces.py --dir <путь> --re
 
 ## Аналитика (Яндекс Метрика)
 
-Счётчик ставится при финальном деплое. Уже сейчас поля формы заявки помечены классом `ym-disable-keys`, а сама форма — `ym-hide-content`, чтобы вебвизор не записывал персональные данные. Поля чата маскируются при подключении счётчика.
+Счётчик `114902559` подключён на всех страницах через `ai_landing/js/metrika.js`. Вебвизор выключен (`webvisor: false`); карта кликов, отказ и переходы по ссылкам включены. Поля формы заявки помечены классом `ym-disable-keys`, сама форма — `ym-hide-content`. Поле чата и текст ТЗ тоже с `ym-disable-keys`. Номер счётчика публичный. Подтверждение Яндекс Вебмастера — файл `ai_landing/yandex_cd806f8af45ddc4f.html`; после выкладки он должен открываться по `https://agents-lab.ru/yandex_cd806f8af45ddc4f.html`.
 
 ## Лимиты демо
 

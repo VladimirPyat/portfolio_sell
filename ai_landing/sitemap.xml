@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Draft URLs for agents-lab.ru — update paths if hosting layout changes. -->
+<!-- Public URLs for agents-lab.ru. thanks.html stays out of the sitemap (noindex). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://agents-lab.ru/</loc></url>
   <url><loc>https://agents-lab.ru/about.html</loc></url>

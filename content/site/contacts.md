@@ -8,4 +8,4 @@ title: Контакты
 - Telegram: [https://t.me/v_pyatnitsky](https://t.me/v_pyatnitsky)
 - GitVerse (опционально): [https://gitverse.ru/Vladimir_Py](https://gitverse.ru/Vladimir_Py)
 
-Статус оказания услуг: самозанятый, чеки юрлицам — см. «Обо мне» и политику (черновик).
+Статус оказания услуг: самозанятый, чеки юрлицам — см. «Обо мне» и политику.
