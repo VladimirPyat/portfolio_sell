@@ -59,17 +59,8 @@ docs/output.csv
 # RU-hosting lead handler local state (spool with PD, IP-hash counters, meta log)
 deploy/sweb/state/
 
-# ephemeral skill scratch (facts/brief while packaging a case)
-agent_docs/drafts/landing-work/
-
-# PPTX edit workspace (large binaries + LibreOffice previews)
-agent_docs/drafts/presentation/work/
-agent_docs/drafts/presentation/previews/
-agent_docs/drafts/presentation/*.pptx
-
-# estimate-effort: per-project reports + copies of other repos' docs (keep operator README)
-agent_docs/drafts/proj_data/*
-!agent_docs/drafts/proj_data/README.md
+# Agent research drafts stay local; not part of the public repo.
+agent_docs/drafts/
 .effort/
 
 # runtime / generated data (analog index, eval results, traces)
