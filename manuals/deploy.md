@@ -3,7 +3,7 @@
 Продакшен состоит из двух независимых частей:
 
 - **Лендинг + форма заявки** — статический сайт и маленький обработчик формы на Python (только стандартная библиотека) на RU-хостинге **sweb.ru** (бесплатный тариф). Заявка уходит письмом на Яндекс Почту владельца. Персональные данные остаются в РФ.
-- **Бэкенд ассистента (EU)** — Docker (chat + mock) + Caddy на VPS, публичный хост `api.agents-lab.ru` (см. раздел «Бэкенд ассистента (EU)» ниже).
+- **Бэкенд ассистента (EU)** — Docker: чат этого репозитория, отдельный mock/КП и **один Caddy из этого репозитория** на VPS. Публичный хост API: `api.agents-lab.ru`. Тот же Caddy отдаёт демку каталога на голом IP.
 
 Локальный запуск — в [quickstart.md](quickstart.md). Имена переменных и ключи конфига — в [configuration_guide.md](configuration_guide.md). Чеклист приёмки на хостинге — в [manual_testing.md](manual_testing.md) § S0.3.
 
@@ -215,160 +215,219 @@ cd /home/s/scaredmai2/agents-lab_ru/lead_app && /usr/bin/python3.11 -m lead_hand
 
 ---
 
-## Бэкенд ассистента (EU) — DNS, VPS, Caddy, compose
+## Бэкенд ассистента (EU) — DNS, VPS, общий Caddy, compose
 
-Публичный хост API: **`https://api.agents-lab.ru`**. Карта портов на VPS (`193.228.139.99`):
+Публичный хост API: **`https://api.agents-lab.ru`**. Сайт на sweb уже смотрит на этот адрес. Сейчас на VPS 80/443 держит Caddy из `/root/catalog_agent`, поэтому `api.agents-lab.ru` пока открывает демку каталога. Цель этого раздела: один Caddy **из этого репозитория** принимает 80/443 и разводит каталог, чат и оценку.
 
-| Порт | Сервис | Публичный вход |
-|------|--------|----------------|
-| **80 / 443** | Caddy | только reverse-proxy |
-| **8080** | FAQ-чат (этот репо) | `https://api.agents-lab.ru/chat*`, `/health*` |
-| **8081** | Оценщик (пока mock) | `https://api.agents-lab.ru/estimate*` |
-| **8888** | Старый агент КП (демка) | `http://193.228.139.99:8888/` — пока оставляем |
-| **8088** | Агент «прайс» | процесс здесь; снаружи тот же `http://193.228.139.99/` через Caddy → `:8088` |
+Агенты **не** создают DNS и **не** ходят по SSH — шаги ниже выполняет владелец. Чеклист приёмки — [manual_testing.md](manual_testing.md) § S3a.
 
-Caddy path split для `api.agents-lab.ru`:
+### Что где будет лежать
 
-| Путь | Куда |
+```
+/root/portfolio_sell/          клон этого репо: chat + Caddy
+/root/kp_estimate/             временный mock POST /estimate; позже отдельный проект КП
+/root/catalog_agent/           только приложение каталога; его Caddy останавливаем
+/root/tz_app/                  старый HTML КП на :8888, пока не трогаем
+```
+
+Публичная карта:
+
+| Вход | Куда |
 |------|------|
-| `/chat*`, `/health*` | **8080** |
-| `/estimate*` | **8081** |
+| **80 / 443** | `agentslab-caddy` из `/root/portfolio_sell` |
+| `https://api.agents-lab.ru/chat*`, `/health*` | `agentslab-chat:8080` |
+| `https://api.agents-lab.ru/estimate*` | `kp-mock:8081` |
+| `http://193.228.139.99/` | `catalog_agent-app-1:8080` |
+| `http://193.228.139.99:8888/` | старый КП, напрямую, вне Caddy |
 
-Голый IP **без редиректа**: блок `http://193.228.139.99` в `Caddyfile` делает `reverse_proxy 127.0.0.1:8088`, чтобы прайс открывался как раньше на `http://193.228.139.99/`.
+Внутри контейнера Caddy адрес `127.0.0.1` — это сам Caddy. Поэтому в боевом `Caddyfile` upstream’ы — имена контейнеров, не loopback хоста.
 
-Агенты **не** создают DNS и **не** ходят по SSH — все шаги ниже выполняет владелец. Файлы в корне репозитория: `Dockerfile`, `compose.yaml`, `Caddyfile` (+ `Caddyfile.local` только для разработки). Чеклист приёмки — [manual_testing.md](manual_testing.md) § S3a.
+Секреты чата — `/root/portfolio_sell/.env` (не в git): `APP_ENV=prod` и ключ провайдера из `config/llm/assistant_classify.yaml` / `assistant_answer.yaml`. Сейчас это `OPENAI_API_KEY`. Шаблон имён — `.env.example`. Персональные данные заявок на EU не попадают.
 
-Секреты — в `.env` на хосте (не в git): `APP_ENV=prod` + ключ того LLM-провайдера, который сейчас выбран в конфиге задач чата. **Имя переменной ключа** (`api_key_env`) смотрите в `config/llm/providers.yaml` у провайдера из `config/llm/assistant_classify.yaml` и `config/llm/assistant_answer.yaml`. Какой провайдер основной — тоже там, а не в этом руководстве: конфиг можно сменить без правки deploy. Шаблон имён — `.env.example`; пояснения — [configuration_guide.md](configuration_guide.md). Персональные данные заявок на EU **не** попадают.
+CORS в `prod`: `https://www.agents-lab.ru` и `https://agents-lab.ru`.
 
-CORS в `prod` разрешает оба origin лендинга: `https://www.agents-lab.ru` и `https://agents-lab.ru` (`config/app.yaml`). Форма заявки на RU — отдельно и строже: один `site_origin`.
+Код на сервер: `git clone` / `git pull` с `https://github.com/VladimirPyat/portfolio_sell.git`. Образ чата собирается без лендинга: страницы по-прежнему живут на sweb.
 
 ### Чеклист владельца (порядок)
 
-#### 0. Что должно быть на сервере
+Между остановкой Caddy каталога и стартом нового Caddy каталог на `http://IP/` коротко недоступен. Шаги 6–7 делайте подряд.
 
-Перед DNS/TLS проверьте, что на EU VPS есть:
+#### 0. Что уже должно быть
 
-1. Доступ по SSH под своим пользователем.
-2. **Docker** и **Docker Compose** (`docker compose version`).
-3. Клон этого репозитория (или копия `Dockerfile` / `compose.yaml` / `Caddyfile` / `config/` / `src/` / `scripts/mock_estimate/`).
-4. Исходящий HTTPS с VPS к API выбранного LLM-провайдера (иначе чат не ответит).
-5. Снаружи открыты **80** и **443**. Порты chat **8080** и mock **8081** в compose слушаются только на `127.0.0.1` — с интернета их открывать не нужно.
-6. Caddy на хосте **или** готовность поднять Caddy из compose (режим A ниже). Если Caddy уже есть — режим B.
+1. SSH на VPS.
+2. Docker и Docker Compose.
+3. DNS: `dig +short api.agents-lab.ru` → `193.228.139.99`. Запись уже есть; без неё Caddy не выпустит сертификат.
+4. Сеть каталога существует: `docker network ls` содержит `catalog_agent_default`.
+5. Снаружи открыты 80 и 443.
+6. Исходящий HTTPS с VPS к API OpenAI.
 
-Локальный `:8082` / CVAT на машине разработчика к VPS не относится.
+Локальный `:8082` на машине разработчика к VPS не относится. `myapp` на `:8000` к запуску чата не нужен — его можно остановить отдельно.
 
-#### 1. DNS
+#### 1. Забрать этот репозиторий
 
-**API (EU):**
-
-1. В панели DNS зоны **`agents-lab.ru`** создайте запись:
-   - **Имя / host:** `api`
-   - **Тип:** A
-   - **Значение:** `193.228.139.99`
-   - TTL: по умолчанию панели (или 300–600 с на время выкладки).
-2. Отдельный домен покупать не нужно: `api` — поддомен уже вашего `agents-lab.ru`.
-3. Дождитесь распространения:
-   ```bash
-   dig +short api.agents-lab.ru
-   # ожидается: 193.228.139.99
-   ```
-   Без этой записи Caddy не выпустит TLS-сертификат для `api.agents-lab.ru`.
-
-**Лендинг (RU, sweb)** — отдельно от API:
-
-- `@` и при необходимости `www` зоны `agents-lab.ru` должны указывать на хостинг сайта (как требует панель sweb: A/AAAA или CNAME).
-- Оба имени, `agents-lab.ru` и `www.agents-lab.ru`, должны открываться по HTTPS, если ими пользуются посетители.
-- Не направляйте `api.agents-lab.ru` на sweb: API живёт на EU VPS.
-
-Проверка лендинга:
+На VPS, если клона ещё нет:
 
 ```bash
-dig +short agents-lab.ru
-dig +short www.agents-lab.ru
+git clone https://github.com/VladimirPyat/portfolio_sell.git /root/portfolio_sell
 ```
 
-#### 2. Подготовка VPS: порты 80/443 и старые демо
-
-Публичный HTTP(S) должен идти **только через Caddy**.
-
-1. На VPS проверьте, кто слушает 80 и 443 (`ss -tlnp | grep -E ':80|:443'` или аналог).
-2. Прайс, который сейчас на **`:80`** (`http://193.228.139.99/`), **перенесите на `:8088`** до того, как Caddy займёт 80/443. После переноса процесс прайса должен слушать `127.0.0.1:8088` или хотя бы `:8088`. Старый КП на **`:8888`** не трогайте — он остаётся на `http://193.228.139.99:8888/`.
-3. Убедитесь, что после переноса 80/443 свободны для Caddy (кроме уже работающего хостового Caddy, если вливаете в него блоки).
-4. Если на хосте firewall (`ufw` / security group) — разрешите входящие 80 и 443.
-
-На этом VPS Caddy, скорее всего, **уже есть** — тогда используйте **режим B** ниже (только chat+mock в compose, сайт-блоки вливаете в хостовый Caddy). Режим A — для «чистого» VPS без своего Caddy.
-
-#### 3. Env на VPS
-
-1. В каталоге с `compose.yaml` (корень клона репозитория или копия файлов деплоя) создайте `.env` из `.env.example`.
-2. Минимум:
-   ```
-   APP_ENV=prod
-   <ИМЯ_КЛЮЧА_ИЗ_КОНФИГА>=…
-   ```
-   Имя ключа возьмите из `config/llm/providers.yaml` → `api_key_env` у провайдера, который указан в task YAML чата. Остальные ключи — по `.env.example`, если нужны.
-3. Права: `chmod 600 .env`. Файл не коммитить и не класть в образ. Compose и так выставляет `APP_ENV=prod` для контейнера chat.
-
-`site_origin` / CORS уже в tracked `config/app.yaml` (профиль `prod`): primary `https://www.agents-lab.ru`, allowlist www + apex.
-
-#### 4. Compose: chat + mock
-
-Из корня репозитория на VPS:
+Если каталог уже есть:
 
 ```bash
-docker compose up -d --build
-# поднимает chat (:8080) и mock (:8081), оба на 127.0.0.1 хоста
+cd /root/portfolio_sell
+git pull
 ```
 
-Проверка с самого VPS:
+Нужны файлы после этой подготовки: `compose.yaml`, `Caddyfile`, `Dockerfile`, `config/`, `src/`, `content/`.
+
+#### 2. Env чата
 
 ```bash
+cd /root/portfolio_sell
+# создайте .env из .env.example
+```
+
+Минимум:
+
+```
+APP_ENV=prod
+OPENAI_API_KEY=…
+```
+
+```bash
+chmod 600 /root/portfolio_sell/.env
+```
+
+Файл не коммитить и не класть в образ. Compose для контейнера chat и так выставляет `APP_ENV=prod`.
+
+#### 3. Поднять чат без Caddy
+
+Caddy каталога пока держит 80/443, поэтому сначала только chat:
+
+```bash
+cd /root/portfolio_sell
+docker compose up -d --build chat
 curl -s http://127.0.0.1:8080/health
 # → {"status":"ok"}
-curl -s -X POST http://127.0.0.1:8081/estimate \
-  -H 'Content-Type: application/json' \
-  -d '{"mode":"mock"}'
-# → JSON с mode=mock и message
-# второй такой же запрос в те же сутки с того же клиента → 429 {"error":"limit"}
-# (лимит mock по умолчанию 1/сутки; см. configuration_guide.md)
 ```
 
-**Отключить только mock** (чат остаётся; публичный `/estimate` может отдать 502):
+Сервис `mock` из этого compose на VPS **не** запускайте. Оценка живёт в `/root/kp_estimate`.
+
+Если `kb_loaded` в `docker compose logs chat` нет или контейнер сразу выходит — смотрите логи: чаще всего нет ключа или `.env` не читается.
+
+#### 4. Поднять временный mock в отдельной папке
 
 ```bash
-docker compose stop mock
+mkdir -p /root/kp_estimate
+cp /root/portfolio_sell/scripts/mock_estimate/server.py /root/kp_estimate/server.py
+docker stop kp-mock 2>/dev/null || true
+docker rm kp-mock 2>/dev/null || true
+docker run -d --name kp-mock --restart unless-stopped \
+  --network agentslab_default \
+  -e MOCK_ESTIMATE_HOST=0.0.0.0 \
+  -e MOCK_ESTIMATE_PORT=8081 \
+  -v /root/kp_estimate/server.py:/server.py:ro \
+  python:3.11-slim-bookworm \
+  python3 /server.py
 ```
 
-Снова включить: `docker compose start mock`.
+Сеть `agentslab_default` появляется после первого `docker compose up` чата. Порт 8081 наружу не публикуйте.
 
-#### 5. Caddy: сайт-блок и TLS
-
-Файл-образец в репозитории: **`Caddyfile`**:
-- сайт `api.agents-lab.ru` (path split, access-лог **без** IP клиента);
-- сайт `http://193.228.139.99` → прайс на `127.0.0.1:8088`.
-
-**Режим B (рекомендуется, если Caddy уже на хосте):**
-
-1. Скопируйте/влийте **оба** блока из репозиторного `Caddyfile` в конфиг хостового Caddy (не затирая чужие сайты): `api.agents-lab.ru` и `http://193.228.139.99`.
-2. Upstream’ы: chat `127.0.0.1:8080`, mock `127.0.0.1:8081`, прайс `127.0.0.1:8088`.
-3. Перезагрузите Caddy (`caddy reload` / `systemctl reload caddy` — как принято на хосте).
-4. Caddy сам получит сертификат Let's Encrypt для `api.agents-lab.ru`, когда DNS A уже указывает на этот VPS.
-5. Проверьте: `http://193.228.139.99/` → прайс; `http://193.228.139.99:8888/` → старый КП.
-
-**Режим A (чистый VPS, compose владеет 80/443):**
+Проверка из сети чата:
 
 ```bash
-docker compose --profile with-caddy up -d --build
+docker run --rm --network agentslab_default python:3.11-slim-bookworm \
+  python3 -c "import urllib.request; print(urllib.request.urlopen(urllib.request.Request('http://kp-mock:8081/estimate', data=b'{\"mode\":\"mock\"}', headers={'Content-Type':'application/json'})).read().decode())"
 ```
 
-Профиль `with-caddy` поднимает Caddy в `network_mode: host` с тем же `Caddyfile`. **Не** включайте профиль, если на хосте уже слушает другой Caddy на 80/443.
+Ожидается JSON с `mode=mock`. Позже эту папку заменит отдельный проект КП; путь `/estimate*` в Caddy останется тем же.
 
-#### 6. Проверка TLS и маршрутов
+#### 5. Убрать Caddy из compose каталога, приложение оставить
 
-1. В браузере: `https://api.agents-lab.ru/health` → `{"status":"ok"}` **без** предупреждения о сертификате.
-2. С машины разработчика (CORS / smoke):
+Снять только `ports` недостаточно: сервис `caddy` всё равно будет запускаться. В каталоге оставляем одно приложение. Общий вход дальше держит Caddy этого репозитория.
+
+Удобный порядок: поправить `compose.yaml` локально в репозитории каталога, отправить на GitHub, на сервере сделать `git pull`. Через nano на VPS тот же файл тоже можно заменить целиком.
+
+Целевой `/root/catalog_agent/compose.yaml`:
+
+```yaml
+# Catalog demo app only. Public 80/443 belong to Caddy in /root/portfolio_sell.
+# Secrets stay in .env next to this file (never in git or the image).
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      WEB_CONFIG_PATH: config/web.prod.yaml
+      # No colon on purpose: unset -> openai is probed; explicit empty value in .env -> probe skipped.
+      LLM_PREFER_PROVIDER: ${LLM_PREFER_PROVIDER-openai}
+    volumes:
+      - traces:/app/data/traces
+    expose:
+      - "8080"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  traces:
+```
+
+Сервис `caddy` и тома `caddy_data` / `caddy_config` из compose убираем. `Caddyfile` каталога можно оставить на диске: рабочим входом он больше не будет. `.env` каталога не трогаем.
+
+На сервере после `git pull` (или после замены файла):
+
+```bash
+cd /root/catalog_agent
+docker compose stop caddy
+docker compose up -d --remove-orphans
+docker ps --format 'table {{.Names}}\t{{.Ports}}\t{{.Status}}'
+```
+
+`--remove-orphans` удаляет старый контейнер `catalog_agent-caddy-1`, которого больше нет в compose. Приложение не пересобирайте без нужды: `up -d` достаточно.
+
+Ожидание:
+
+- `catalog_agent-caddy-1` в `docker ps` нет;
+- `catalog_agent-app-1` работает, по-прежнему только внутренний `8080/tcp`;
+- `ss -tlnp | grep -E ':80|:443'` больше не показывает docker-proxy каталога.
+
+`catalog_agent-app-1` остаётся в сети `catalog_agent_default`. Caddy этого репо подключается к той же сети и ходит в каталог по имени контейнера.
+
+Старый КП на `:8888` не останавливайте.
+
+#### 6. Поднять Caddy этого репозитория
+
+Сразу после освобождения 80/443:
+
+```bash
+cd /root/portfolio_sell
+docker compose --profile vps up -d --build chat caddy
+docker compose --profile vps ps
+```
+
+Caddy сам запросит Let’s Encrypt для `api.agents-lab.ru`. Каталог на голом IP остаётся по HTTP, как сейчас (`SITE_ADDRESS` у каталога пустой).
+
+Перечитать конфиг без пересоздания контейнера:
+
+```bash
+cd /root/portfolio_sell
+docker compose --profile vps exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+#### 7. Проверка TLS и маршрутов
+
+1. С VPS и снаружи:
    ```bash
+   curl -sI http://193.228.139.99/ | head
    curl -s https://api.agents-lab.ru/health
+   ```
+   Каталог снова открывается на IP. `/health` → `{"status":"ok"}`, сертификат без предупреждения.
+2. С машины разработчика:
+   ```bash
    curl -s -X POST https://api.agents-lab.ru/estimate \
      -H 'Content-Type: application/json' -H 'Origin: https://www.agents-lab.ru' \
      -d '{"mode":"mock"}'
@@ -376,35 +435,48 @@ docker compose --profile with-caddy up -d --build
      -H 'Content-Type: application/json' -H 'Origin: https://agents-lab.ru' \
      -d '{"message":"Сколько стоит помощник для сайта?"}'
    ```
-   Оценка: успешный mock → `mode=mock`; повтор в те же сутки → `limit`. Сбой mock → `error` (часто с `message`).
-3. Чат с сайта: после шага 7 виджет на www и apex должен отвечать; при сбое смотрите логи `docker compose logs chat` (только метаданные, без текста пользователя и без IP). Если в логе `llm_config` — не подхвачен ключ из конфига провайдера.
+   Оценка: успешный mock → `mode=mock`; повтор в те же сутки → `limit`.
+3. `http://193.228.139.99:8888/` по-прежнему открывает старый КП.
+4. Чат с сайта: виджет на apex должен отвечать. Логи: `docker compose logs chat` — только метаданные.
 
-#### 7. Бандл лендинга с боевым API
+Лендинг уже собран с `--api-base https://api.agents-lab.ru`. Повторно заливать sweb для запуска API не нужно, пока не менялись страницы.
 
-После того как `/health` открывается по HTTPS:
+#### 8. Если лимиты чата срабатывают сразу у всех
+
+Caddy приходит в chat с адреса Docker-сети, не с `127.0.0.1`. В `config/app.yaml` prod уже разрешён диапазон `172.16.0.0/12`. Если лимит всё равно общий:
 
 ```bash
-scripts/deploy/build_sweb_bundle.sh --api-base https://api.agents-lab.ru
+docker inspect agentslab-caddy --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}'
 ```
 
-Загрузка на sweb — шаги 4–6 раздела RU выше. В `public_html/js/config.js` архива должны быть:
-- `apiBase: "https://api.agents-lab.ru"`
-- `estimateBase: "https://api.agents-lab.ru"`
+Добавьте этот адрес в `ip.trusted_proxies`, закоммитьте, на сервере `git pull` и `docker compose --profile vps up -d --build chat`.
+
+### Как обновлять потом
+
+| Что изменили | Действие на VPS |
+|--------------|-----------------|
+| `content/` (база чата) | `cd /root/portfolio_sell && git pull && docker compose --profile vps up -d --build chat` |
+| Страницы лендинга | пересобрать архив и залить на sweb; Caddy страницы не отдаёт |
+| `Caddyfile` или новая демка | `git pull`, затем `caddy reload` как в шаге 6 |
+| mock → отдельный КП | заменить процесс в `/root/kp_estimate`, имя контейнера лучше оставить `kp-mock` |
+
+`.env` при `git pull` не затирается.
 
 ### Типовые проблемы (EU)
 
 | Симптом | Что сделать |
 |---------|-------------|
-| Caddy не выдаёт сертификат | DNS A `api` ещё не указывает на `193.228.139.99` или не прописался |
-| `/estimate` → 502, `/health` ок | mock остановлен: `docker compose start mock` |
-| CORS в браузере с сайта | Origin должен быть www или apex; оба в `cors_origins` prod |
-| Чат на VPS: `llm_config` / 500 | В `.env` нет ключа, чьё имя задано в `config/llm/providers.yaml` для текущего провайдера задач чата; либо `.env` не читается (права, не 600) |
-| Форма на сайте: «не удалось отправить с этой страницы» | Origin страницы не совпал с единственным `site_origin` формы; www и apex для формы — не взаимозаменяемы, пока не выбран один канонический адрес |
-| Лимиты чата «сразу исчерпаны» у всех | `ip.trusted_proxies` в `config/app.yaml` (prod) не совпадает с адресом Caddy → уточните CIDR на хосте |
-| `/estimate` → 429 `limit` | Норма при лимите mock (по умолчанию 1/сутки на клиента); для проверки лимита это ожидаемо |
-| Прайс пропал с http://IP/ | Процесс не на :8088 или в Caddy нет блока `http://193.228.139.99` → 8088 |
-| Старый :80 мешает Caddy | Перенесите прайс на :8088, затем reload Caddy |
-| `api.agents-lab.ru` открывает сайт sweb, а не API | A-запись `api` указывает не на `193.228.139.99` |
+| Caddy не выдаёт сертификат | DNS A `api` не на `193.228.139.99`; либо 80/443 ещё держит Caddy каталога |
+| `compose` не стартует Caddy: сеть `catalog_agent_default` не найдена | каталог не запущен или сеть называется иначе: `docker network ls` |
+| `/estimate` → 502, `/health` ок | нет контейнера `kp-mock` или он не в сети `agentslab_default` |
+| `http://IP/` не открывает каталог | `catalog_agent-app-1` остановлен или Caddy не в сети `catalog_agent_default` |
+| Порт 80/443 занят | в compose каталога снова есть сервис `caddy` с портами; уберите сервис, `git pull`, `docker compose up -d --remove-orphans` |
+| CORS в браузере с сайта | Origin должен быть www или apex |
+| Чат на VPS: `llm_config` / 500 | в `.env` нет `OPENAI_API_KEY` или файл не 600 |
+| Лимиты чата «сразу исчерпаны» у всех | адрес Caddy не попал в `ip.trusted_proxies` — шаг 8 |
+| `/estimate` → 429 `limit` | норма при лимите mock 1/сутки |
+| `api.agents-lab.ru` открывает каталог | работает ещё старый Caddy каталога, новый блок не активен |
+| `api.agents-lab.ru` открывает сайт sweb | A-запись `api` указывает не на этот VPS |
 
 ## Индекс аналогов
 

@@ -41,6 +41,8 @@ tests/
 agent_docs/
 manuals/
 ai_landing/
+deploy/
+data/
 dev/
 .cursor/
 

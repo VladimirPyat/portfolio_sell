@@ -26,7 +26,7 @@ scripts/dev/check.sh
 
 ## API (chat + mock estimate)
 
-Три терминала после `source scripts/dev/env.sh` (chat и mock — разные порты; в проде их склеивает Caddy):
+Три терминала после `source scripts/dev/env.sh` (chat и mock — разные порты; на VPS их склеивает Caddy этого репозитория):
 
 ```bash
 # 1 — chat

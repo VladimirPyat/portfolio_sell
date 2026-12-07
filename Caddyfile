@@ -1,18 +1,16 @@
-# Public routing on the EU VPS (merge into host Caddy, or use compose profile with-caddy).
+# Public routing on the EU VPS. This repo owns Caddy (compose profile vps).
+# Upstream names are Docker DNS names, not 127.0.0.1: inside the Caddy
+# container loopback is Caddy itself.
 #
-# Ports on this host (owner lock):
-#   8080 — FAQ chat API (this repo)
-#   8081 — estimate mock / future KP API
-#   8888 — old KP demo agent (keep for now; link from site; disable later)
-#   8088 — price-list agent (was on :80; keep long-term)
-#   80/443 — Caddy only
+#   agentslab-chat          this repo, network agentslab_default
+#   kp-mock                 /root/kp_estimate, same network
+#   catalog_agent-app-1     catalog demo, network catalog_agent_default
 #
 # Path split for api.agents-lab.ru (D-030):
-#   /chat*  + /health*  → 127.0.0.1:8080
-#   /estimate*          → 127.0.0.1:8081
+#   /chat*  + /health*  -> agentslab-chat:8080
+#   /estimate*          -> kp-mock:8081
 #
-# Bare IP http://193.228.139.99/ must keep showing the price agent → proxy to :8088
-# (no redirect). Move the price process off :80 onto :8088 before Caddy binds 80/443.
+# Bare IP keeps the catalog demo. Old KP UI stays on host :8888, outside Caddy.
 # See manuals/deploy.md.
 
 api.agents-lab.ru {
@@ -31,32 +29,24 @@ api.agents-lab.ru {
 		}
 	}
 
-	# Mock estimate first (more specific path).
 	handle /estimate* {
-		reverse_proxy 127.0.0.1:8081
+		reverse_proxy kp-mock:8081
 	}
 
-	# Chat API + health.
 	handle /chat* {
-		reverse_proxy 127.0.0.1:8080
+		reverse_proxy agentslab-chat:8080
 	}
 	handle /health* {
-		reverse_proxy 127.0.0.1:8080
+		reverse_proxy agentslab-chat:8080
 	}
 
-	# Anything else → 404 (no accidental exposure of other local ports).
 	handle {
 		respond "Not Found" 404
 	}
 }
 
-# Price-list agent: same URL as before (http://193.228.139.99/), backend on :8088.
-# Host match = bare IP so it does not steal api.agents-lab.ru HTTP/ACME on :80.
+# Catalog / price demo: same URL as today (http://193.228.139.99/).
 http://193.228.139.99 {
 	encode gzip
-	reverse_proxy 127.0.0.1:8088
+	reverse_proxy catalog_agent-app-1:8080
 }
-
-# Mode A (compose profile with-caddy) uses network_mode: host, so 127.0.0.1
-# targets stay valid. Mode B (host Caddy) imports these same blocks.
-# Old KP demo stays on :8888 outside Caddy for now (http://193.228.139.99:8888/).

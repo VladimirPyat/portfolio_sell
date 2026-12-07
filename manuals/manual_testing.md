@@ -120,7 +120,7 @@
 | 5 | Lead miss | Промах чата → `/lead.html` prefill → успешная заявка → в Network **нет** `/form_sent` / `chat/miss`; письмо на RU приходит |
 | 6 | Mock off (опц.) | Остановить mock → чат жив; `/estimate` падает дружелюбно (502/ошибка виджета) |
 | 7 | T-S1-02 | Spot-check FAQ / кейс / маскировка телефона в виджете (полный legal-аудит не нужен) |
-| 8 | Caddy | Старые демо не на `:80` (пример переноса на `:8088`); блок `api.agents-lab.ru` обслуживает path split |
+| 8 | Caddy | 80/443 держит Caddy этого репо; Caddy каталога остановлен; `http://IP/` снова каталог; `api.agents-lab.ru` — path split chat/mock |
 
 Чеклист владельца:
 
@@ -131,7 +131,7 @@
 - [ ] После успешной заявки с prefill из чата: в Network **нет** `form_sent` / `chat/miss`; письмо на RU пришло
 - [ ] (Опционально) mock остановлен → чат работает; оценка недоступна дружелюбно
 - [ ] Spot-check T-S1-02 (FAQ / кейс / маскировка телефона) — без полного legal-аудита
-- [ ] Caddy: старые демо не на `:80` (например на `8088`); path split chat/mock работает
+- [ ] Caddy этого репо на 80/443; в compose каталога нет сервиса `caddy`; `http://IP/` — каталог; path split chat/mock на `api.agents-lab.ru`
 - [ ] Бандл сайта собран с `--api-base https://api.agents-lab.ru` (в `config.js` на хостинге `apiBase` и `estimateBase` = этот адрес)
 
 ## S3 — прод (полный контур, позже)

@@ -9,7 +9,7 @@
 | [architecture.md](architecture.md) | Модули, границы, потоки данных (чат + оценщик ТЗ), дерево проекта |
 | [configuration_guide.md](configuration_guide.md) | Env и конфиги: режимы, чат/KB, estimate, estimator/pricing/analogs, LLM-задачи, форма заявки, Метрика |
 | [quickstart.md](quickstart.md) | API чата, лендинг, форма заявки; CLI `estimate` для ТЗ |
-| [deploy.md](deploy.md) | RU-хостинг sweb (сайт + форма); EU VPS: DNS `api`, compose chat+mock, Caddy path split, TLS |
+| [deploy.md](deploy.md) | RU-хостинг sweb (сайт + форма); EU VPS: clone, chat, mock в отдельной папке, общий Caddy этого репо, остановка Caddy каталога, TLS |
 | [manual_testing.md](manual_testing.md) | HITL: проба хостинга, заявки, чат, оценщик; § S3a — DNS/TLS/mock estimate |
 
 Корень репозитория: [README.md](../README.md).

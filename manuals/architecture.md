@@ -60,8 +60,8 @@ scripts/
   deploy/            # build_sweb_bundle.sh — архив для sweb (--api-base https://api.agents-lab.ru)
   maintenance/       # prune_traces.py — чистка журнала KB-промахов по сроку (по умолчанию сухой прогон)
 Dockerfile           # образ chat (uvicorn --no-access-log, один worker)
-compose.yaml         # chat :8080 + mock :8081; опционально Caddy (profile with-caddy)
-Caddyfile            # api.agents-lab.ru: path split chat/mock, лог без IP клиента
+compose.yaml         # chat :8080 + mock :8081 локально; на VPS ещё Caddy (profile vps)
+Caddyfile            # общий вход VPS: api.agents-lab.ru path split + каталог на IP; лог без IP
 data/                # индекс аналогов, eval, traces, tmp (часть в gitignore)
   analogs/           # index.jsonl + build_report.md (gitignore; без title/description/url)
   eval/work/estimator/   # profiles_all, sample, labels_* (gitignore; может содержать текст ТЗ)
@@ -88,7 +88,7 @@ agent_docs/          # планы и инструкции агентов
 - **analogs** — lookup `data/analogs/index.jsonl` по категории / семейству / тегам; наружу только агрегаты (без id/текста). Нет файла → пустой индекс, `confidence=low`.
 - **api (chat)** — `GET /health`, `POST /chat`. CORS: `dev` — открыт (без cookies), `prod` — allowlist `cors_origins` (www + apex). Методы GET/POST/OPTIONS. Access-лог uvicorn выключен, свой — только метод, шаблон маршрута, статус, длительность. Один процесс (сессии и лимиты в памяти). Маршрута `form_sent` нет. HTTP `/estimate` в этом процессе **нет**.
 - **mock_estimate** (`scripts/mock_estimate/`) — отдельный stdlib-сервер на `:8081`: `POST /estimate` с `mode: "mock"` → canned JSON (сообщение + CTA на заявку). Можно остановить независимо от chat; публичный `/estimate` тогда может дать 502.
-- **Caddy** — публичный хост `api.agents-lab.ru`: `/chat*`+`/health*` → :8080, `/estimate*` → :8081; TLS; access-лог без IP клиента. Подробности — [deploy.md](deploy.md).
+- **Caddy** — единственный публичный вход VPS на 80/443: `api.agents-lab.ru` (`/chat*`+`/health*` → chat, `/estimate*` → mock/КП) и `http://IP/` → демка каталога. TLS для API; access-лог без IP клиента. Подробности — [deploy.md](deploy.md).
 - **lead_handler** (`deploy/sweb/`) — единственный канал персональных данных. Отдельный от `src/` пакет на стандартной библиотеке Python: не импортирует `src/`, работает как CGI на хостинге и как локальный сервер `serve`.
 - **content → ai_landing** — факты в markdown; HTML — витрина. При расхождении побеждает `content/`.
 
@@ -155,7 +155,7 @@ agent_docs/          # планы и инструкции агентов
 
 ## Деплой EU-бэкенда (статус)
 
-В репозитории: `Dockerfile`, `compose.yaml` (chat + mock), `Caddyfile` (`api.agents-lab.ru`, path split, лог без IP). Локально: `scripts/dev/run.sh` (chat :8080) и `python scripts/mock_estimate/server.py` (:8081). Prod `ip.source: trusted_proxy` с placeholder loopback — на VPS владелец при необходимости уточняет CIDR Caddy. Пошаговый чеклист DNS/TLS/compose — [deploy.md](deploy.md) § «Бэкенд ассистента (EU)».
+В репозитории: `Dockerfile`, `compose.yaml` (локально chat + mock; на VPS chat + Caddy, profile `vps`), `Caddyfile` (API + каталог на IP). Mock на VPS — отдельная папка `/root/kp_estimate`. Из compose каталога сервис Caddy убирается, приложение каталога остаётся upstream. Локально: `scripts/dev/run.sh` (chat :8080) и `python scripts/mock_estimate/server.py` (:8081). Prod `ip.source: trusted_proxy`, диапазон Docker `172.16.0.0/12`. Чеклист — [deploy.md](deploy.md) § «Бэкенд ассистента (EU)».
 
 ## Открытые вопросы реализации
 

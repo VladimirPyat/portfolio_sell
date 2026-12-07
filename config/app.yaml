@@ -79,13 +79,14 @@ prod:
     max_context_chars: 8000
     lead_form_path: /lead.html
   ip:
-    # Behind host Caddy: trust X-Forwarded-For only from these peers.
-    # Placeholders for local/docker Caddy (loopback); owner may add docker0 (172.17.0.1)
-    # or the real reverse-proxy CIDR on the VPS.
+    # Behind compose Caddy: the chat container sees the proxy on the Docker
+    # bridge, not on loopback. 172.16.0.0/12 covers the default Docker pools.
+    # Tighten to the live agentslab-caddy address after the first VPS start.
     source: trusted_proxy
     trusted_proxies:
       - "127.0.0.1"
       - "::1"
+      - "172.16.0.0/12"
     proxy_header: X-Forwarded-For
   traces:
     dir: data/traces

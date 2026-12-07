@@ -1,18 +1,18 @@
-# EU backend — chat (:8080) + mock estimate (:8081) + optional Caddy (80/443).
+# EU backend for this VPS.
 #
-# Mode A — clean VPS (compose owns public HTTP/HTTPS):
-#   docker compose --profile with-caddy up -d
+# Local / lab (no public 80/443):
+#   docker compose up -d --build          # chat :8080 + mock :8081 on 127.0.0.1
 #
-# Mode B — host already has Caddy (typical for this VPS):
-#   docker compose up -d                    # only chat + mock
-#   Merge the site block from ./Caddyfile into the host Caddy config.
-#   reverse_proxy → 127.0.0.1:8080 (chat) and :8081 (mock).
+# Production on the shared VPS (this repo owns Caddy):
+#   docker compose --profile vps up -d --build chat caddy
+#   Do not start the mock service here: /estimate lives in /root/kp_estimate.
+#   Stop catalog_agent Caddy first — it currently binds 80/443.
 #
-# Price agent: move off :80 → :8088; Caddyfile proxies http://193.228.139.99 → :8088.
-# Old KP demo stays on :8888. See manuals/deploy.md.
-#
-# Disable mock only (chat stays up; /estimate may 502):
-#   docker compose stop mock
+# Public map:
+#   api.agents-lab.ru /chat* /health*  -> agentslab-chat:8080
+#   api.agents-lab.ru /estimate*       -> kp-mock:8081
+#   http://193.228.139.99/             -> catalog_agent-app-1:8080
+# Old KP demo stays on host :8888. See manuals/deploy.md.
 #
 # Secrets: root .env (APP_ENV=prod + provider keys). Never commit .env.
 
@@ -25,10 +25,12 @@ services:
     environment:
       APP_ENV: prod
     ports:
-      # Host-loopback only: public traffic must go through Caddy.
+      # Loopback only: public traffic goes through Caddy.
       - "127.0.0.1:8080:8080"
     volumes:
       - chat_traces:/app/data/traces
+    networks:
+      - default
     restart: unless-stopped
 
   mock:
@@ -36,28 +38,39 @@ services:
     container_name: agentslab-mock
     command: ["python3", "scripts/mock_estimate/server.py"]
     environment:
-      # Listen on all interfaces inside the container (host Caddy / compose network).
       MOCK_ESTIMATE_HOST: "0.0.0.0"
       MOCK_ESTIMATE_PORT: "8081"
     ports:
       - "127.0.0.1:8081:8081"
+    networks:
+      - default
     restart: unless-stopped
 
   caddy:
-    image: caddy:2.8-alpine
+    image: caddy:2.10.2
     container_name: agentslab-caddy
-    profiles: ["with-caddy"]
-    # Host network so the same Caddyfile (127.0.0.1:8080/8081) works for Mode A.
-    # Do not enable this profile if the host already runs Caddy on 80/443 (use Mode B).
-    network_mode: host
+    profiles: ["vps"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks:
+      - default
+      - catalog
     depends_on:
       - chat
-      - mock
     restart: unless-stopped
+
+networks:
+  default:
+    name: agentslab_default
+  catalog:
+    name: catalog_agent_default
+    external: true
 
 volumes:
   chat_traces:

@@ -10,8 +10,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 
-# Runtime trees needed by chat (KB + config). Mock script is also in the image
-# so the same build can run the mock service with a different command.
+# Runtime trees needed by chat (KB + config). Landing and lead handler stay out
+# of the image. Mock script remains so local compose can still run the mock
+# service from the same build; production estimate runs from /root/kp_estimate.
 COPY src/ src/
 COPY config/ config/
 COPY content/ content/
